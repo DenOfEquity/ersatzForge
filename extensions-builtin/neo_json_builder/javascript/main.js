@@ -729,8 +729,8 @@ onUiLoaded(() => {
     }
 
     function submit() {
-        which = get_uiCurrentTab().innerText;
-        if (which != "Txt2img" && which != "Img2img") return;
+        which = get_uiCurrentTab().id;
+        if (which != "tab_txt2img-button" && which != "tab_img2img-button") return;
 
         if (!validate()) return;
         let prompt = null;
@@ -746,9 +746,9 @@ onUiLoaded(() => {
             prompt += "\n" + state.summary.extra;
         }
 
-        const promptEl = which === "Img2img" ? i2i_prompt : t2i_prompt;
-        const widthEl = which === "Img2img" ? i2i_width : t2i_width;
-        const heightEl = which === "Img2img" ? i2i_height : t2i_height;
+        const promptEl = which === "tab_img2img-button" ? i2i_prompt : t2i_prompt;
+        const widthEl = which === "tab_img2img-button" ? i2i_width : t2i_width;
+        const heightEl = which === "tab_img2img-button" ? i2i_height : t2i_height;
 
         promptEl.value = prompt.replaceAll("\n", " ");
         widthEl.value = state.width;
@@ -757,7 +757,7 @@ onUiLoaded(() => {
         updateInput(widthEl);
         updateInput(heightEl);
 
-        if (which === "Img2img") switch_to_img2img();
+        if (which === "tab_img2img-button") switch_to_img2img();
         else switch_to_txt2img();
     }
 
@@ -772,11 +772,11 @@ onUiLoaded(() => {
             stage.style.backgroundSize = "16px 16px, 16px 16px, cover";
         }
         else {
-            which = get_uiCurrentTab().innerText;
-            if (which != "Txt2img" && which != "Img2img") return;
+            which = get_uiCurrentTab().id;
+            if (which != "tab_txt2img-button" && which != "tab_img2img-button") return;
 
-            const widthEl = which === "Img2img" ? i2i_width : t2i_width;
-            const heightEl = which === "Img2img" ? i2i_height : t2i_height;
+            const widthEl = which === "tab_img2img-button" ? i2i_width : t2i_width;
+            const heightEl = which === "tab_img2img-button" ? i2i_height : t2i_height;
             widthInput.value = widthEl.value;
             heightInput.value = heightEl.value;
             applyResolution(widthEl.value, heightEl.value);
