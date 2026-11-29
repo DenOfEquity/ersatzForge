@@ -5,7 +5,6 @@ import k_diffusion.external
 from modules import sd_samplers_common, sd_samplers_extra, sd_samplers_cfg_denoiser, sd_schedulers, devices, shared
 from modules.script_callbacks import ExtraNoiseParams, extra_noise_callback
 
-from modules.shared import opts
 from backend.sampling.sampling_function import sampling_prepare, sampling_cleanup
 
 
@@ -83,71 +82,78 @@ class KDiffusionSampler(sd_samplers_common.Sampler):
         self.model_wrap = self.model_wrap_cfg.inner_model
 
     def get_sigmas(self, p, steps):
-        discard_next_to_last_sigma = self.config is not None and self.config.options.get('discard_next_to_last_sigma', False)
-        if opts.always_discard_next_to_last_sigma and not discard_next_to_last_sigma:
+        discard_next_to_last_sigma = self.config is not None and self.config.options.get("discard_next_to_last_sigma", False)
+        if p.process_opts["always_discard_next_to_last_sigma"] and not discard_next_to_last_sigma:
             discard_next_to_last_sigma = True
             p.extra_generation_params["Discard penultimate sigma"] = True
 
         if discard_next_to_last_sigma:
             steps += 1
 
-        scheduler_name = (p.hr_scheduler if p.is_hr_pass else p.scheduler) or 'Automatic'
-        if scheduler_name == 'Automatic':
-            scheduler_name = self.config.options.get('scheduler', None)
+        scheduler_name = (p.hr_scheduler if p.is_hr_pass else p.scheduler) or "Automatic"
+        if scheduler_name == "Automatic":
+            scheduler_name = self.config.options.get("scheduler", None)
 
         scheduler = sd_schedulers.schedulers_map.get(scheduler_name)
 
-        m_sigma_min, m_sigma_max = self.model_wrap.sigmas[0].item(), self.model_wrap.sigmas[-1].item()
+        m_sigma_min = self.model_wrap.sigmas[0].item()
+        m_sigma_max = self.model_wrap.sigmas[-1].item()
 
-        if opts.use_old_karras_scheduler_sigmas:
-            sigma_min, sigma_max = (0.1, 10)
+        if p.process_opts["use_old_karras_scheduler_sigmas"]:
+            sigma_min = 0.1
+            sigma_max = 10
             p.extra_generation_params["Old Karras sigmas"] = True
         else:
-            sigma_min, sigma_max = (m_sigma_min, m_sigma_max)
+            sigma_min = m_sigma_min
+            sigma_max = m_sigma_max
 
         if p.sampler_noise_scheduler_override:
             sigmas = p.sampler_noise_scheduler_override(steps)
         elif scheduler is None or scheduler.function is None:
             sigmas = self.model_wrap.get_sigmas(steps)
         else:
-            sigmas_kwargs = {'sigma_min': sigma_min, 'sigma_max': sigma_max}
+            sigmas_kwargs = {"sigma_min": sigma_min, "sigma_max": sigma_max}
 
             if not p.is_hr_pass:
                 p.extra_generation_params["Schedule type"] = scheduler.label
             elif scheduler.label != p.extra_generation_params.get("Schedule type") and scheduler.label != "Use same scheduler":
                 p.extra_generation_params["HiRes schedule type"] = scheduler.label
 
-            if opts.sigma_min != 0 and opts.sigma_min != m_sigma_min:
-                sigmas_kwargs['sigma_min'] = opts.sigma_min
-                p.extra_generation_params["Sigma min"] = opts.sigma_min
+            if not p.process_opts["sigma_min"] in (0, sigma_min):
+                sigmas_kwargs["sigma_min"] = p.process_opts["sigma_min"]
+                p.extra_generation_params["Sigma min"] = p.process_opts["sigma_min"]
 
-            if opts.sigma_max != 0 and opts.sigma_max != m_sigma_max:
-                sigmas_kwargs['sigma_max'] = opts.sigma_max
-                p.extra_generation_params["Sigma max"] = opts.sigma_max
+            if not p.process_opts["sigma_max"] in (0, sigma_max):
+                sigmas_kwargs["sigma_max"] = p.process_opts["sigma_max"]
+                p.extra_generation_params["Sigma max"] = p.process_opts["sigma_max"]
 
-            if scheduler.default_rho != -1 and opts.rho != 0 and opts.rho != scheduler.default_rho:
-                sigmas_kwargs['rho'] = opts.rho
-                p.extra_generation_params["Schedule rho"] = opts.rho
+            if scheduler.default_rho != -1 and not p.process_opts["rho"] in (0, scheduler.default_rho):
+                sigmas_kwargs["rho"] = p.process_opts["rho"]
+                p.extra_generation_params["Schedule rho"] = p.process_opts["rho"]
+
+            if scheduler.label == "Beta":
+                sigmas_kwargs["alpha"] = p.process_opts["beta_dist_alpha"]
+                p.extra_generation_params["Beta alpha"] =  p.process_opts["beta_dist_alpha"]
+                sigmas_kwargs["beta"] = p.process_opts["beta_dist_beta"]
+                p.extra_generation_params["Beta beta"] =  p.process_opts["beta_dist_beta"]
+
+            if scheduler.label == "Sigmoid Offset":
+                sigmas_kwargs["base_c"] = p.process_opts["sigmoid_base_c"]
+                p.extra_generation_params["base c"] = p.process_opts["sigmoid_base_c"]
+                sigmas_kwargs["square_k"] = p.process_opts["sigmoid_square_k"]
+                p.extra_generation_params["square k"] = p.process_opts["sigmoid_square_k"]
 
             if scheduler.need_inner_model:
-                sigmas_kwargs['inner_model'] = self.model_wrap
-
-            if scheduler.label == 'Beta':
-                p.extra_generation_params["Beta alpha"] = opts.beta_dist_alpha
-                p.extra_generation_params["Beta beta"] = opts.beta_dist_beta
-
-            if scheduler.label == 'Sigmoid Offset':
-                p.extra_generation_params["base c"] = opts.sigmoid_base_c
-                p.extra_generation_params["square k"] = opts.sigmoid_square_k
+                sigmas_kwargs["inner_model"] = self.model_wrap
 
             sigmas = scheduler.function(n=steps, **sigmas_kwargs, device=devices.cpu)
 
         if discard_next_to_last_sigma:
             sigmas = torch.cat([sigmas[:-2], sigmas[-1:]])
-        
-        if opts.sigma_scaling != 1.0:
-            sigmas *= opts.sigma_scaling
-            p.extra_generation_params["Sigma scaling"] = opts.sigma_scaling
+
+        if p.process_opts["sigma_scaling"] != 1.0:
+            sigmas *= p.process_opts["sigma_scaling"]
+            p.extra_generation_params["Sigma scaling"] = p.process_opts["sigma_scaling"]
 
         return sigmas.cpu()
 
@@ -163,8 +169,8 @@ class KDiffusionSampler(sd_samplers_common.Sampler):
 
         xi = self.model_wrap.predictor.noise_scaling(sigma_sched[0], noise, x, max_denoise=False)
 
-        if opts.img2img_extra_noise > 0:
-            extra_noise_factor = min(opts.img2img_extra_noise, p.denoising_strength * 0.5)
+        if p.process_opts["img2img_extra_noise"] > 0:
+            extra_noise_factor = min(p.process_opts["img2img_extra_noise"], p.denoising_strength * 0.5)
             p.extra_generation_params["Extra noise"] = extra_noise_factor
             extra_noise_params = ExtraNoiseParams(noise, x, xi)
             extra_noise_callback(extra_noise_params)
@@ -221,10 +227,10 @@ class KDiffusionSampler(sd_samplers_common.Sampler):
             sigmas = torch.cat([sigmas[:length], sigmas.new_zeros([1])])
             p.extra_generation_params["Early stop"] = p.refiner_switch_at # informational only
 
-        if opts.sgm_noise_multiplier:
+        if p.process_opts["sgm_noise_multiplier"]:
             p.extra_generation_params["SGM noise multiplier"] = True
 
-        x = self.model_wrap.predictor.noise_scaling(sigmas[0], x, torch.zeros_like(x), max_denoise=opts.sgm_noise_multiplier)
+        x = self.model_wrap.predictor.noise_scaling(sigmas[0], x, torch.zeros_like(x), max_denoise=p.process_opts["sgm_noise_multiplier"])
 
         extra_params_kwargs = self.initialize(p)
         parameters = inspect.signature(self.func).parameters

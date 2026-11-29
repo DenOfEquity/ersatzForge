@@ -1,7 +1,7 @@
 import dataclasses
 import torch
 import k_diffusion
-import numpy as np
+import numpy
 from scipy import stats
 
 from modules import shared
@@ -100,15 +100,12 @@ def ddim_scheduler(n, sigma_min, sigma_max, inner_model, device):
     return torch.FloatTensor(sigs).to(device)
 
 
-def beta_scheduler(n, sigma_min, sigma_max, inner_model, device):
+def beta_scheduler(n, sigma_min, sigma_max, alpha, beta, inner_model, device):
     # From "Beta Sampling is All You Need" [arXiv:2407.12173] (Lee et. al, 2024) """
 
-    alpha = shared.opts.beta_dist_alpha
-    beta = shared.opts.beta_dist_beta
-
     total_timesteps = (len(inner_model.sigmas) - 1)
-    ts = 1 - np.linspace(0, 1, n, endpoint=False)
-    ts = np.ceil(stats.beta.ppf(ts, alpha, beta) * total_timesteps)
+    ts = 1 - numpy.linspace(0, 1, n, endpoint=False)
+    ts = numpy.ceil(stats.beta.ppf(ts, alpha, beta) * total_timesteps)
 
     sigs = []
     last_t = -1
@@ -132,15 +129,14 @@ def beta_scheduler(n, sigma_min, sigma_max, inner_model, device):
 
 
 def turbo_scheduler(n, sigma_min, sigma_max, inner_model, device):
-    unet = inner_model.inner_model.forge_objects.unet
     timesteps = torch.flip(torch.arange(1, n + 1) * float(1000.0 / n) - 1, (0,)).round().to(torch.int64).clip(0, 999)
-    
+
     if isinstance(inner_model.predictor, PredictionCosmosRFlow):
-        timesteps = timesteps.to(torch.float32).to(device=unet.model.predictor.sigmas.device)
+        timesteps = timesteps.to(torch.float32).to(device=inner_model.predictor.sigmas.device)
         timesteps /= 1000.0
-        sigmas = torch.tensor([unet.model.predictor.sigma(ts) for ts in timesteps])
+        sigmas = torch.tensor([inner_model.predictor.sigma(ts) for ts in timesteps])
     else:
-        sigmas = unet.model.predictor.sigma(timesteps.to(device=unet.model.predictor.sigmas.device))
+        sigmas = inner_model.predictor.sigma(timesteps.to(device=inner_model.predictor.sigmas.device))
 
     if isinstance(inner_model.predictor, Prediction):
         lo = sigmas[-1].clone() if n > 1 else 0.0
@@ -159,11 +155,11 @@ def loglinear_interp(t_steps, num_steps):
     """
     Performs log-linear interpolation of a given array of decreasing numbers.
     """
-    xs = np.linspace(0, 1, len(t_steps))
-    ys = np.log(t_steps[::-1])
-    new_xs = np.linspace(0, 1, num_steps)
-    new_ys = np.interp(new_xs, xs, ys)
-    interped_ys = np.exp(new_ys)[::-1].copy()
+    xs = numpy.linspace(0, 1, len(t_steps))
+    ys = numpy.log(t_steps[::-1])
+    new_xs = numpy.linspace(0, 1, num_steps)
+    new_ys = numpy.interp(new_xs, xs, ys)
+    interped_ys = numpy.exp(new_ys)[::-1].copy()
     return interped_ys
 
 
@@ -180,14 +176,14 @@ def get_align_your_steps_sigmas_GITS(n, sigma_min, sigma_max, device):
         sigmas[x] += sigma_min
 
     if n != len(sigmas):
-        sigmas = np.append(loglinear_interp(sigmas, n), [0.0])
+        sigmas = numpy.append(loglinear_interp(sigmas, n), [0.0])
     else:
         sigmas.append(0.0)
 
     return torch.FloatTensor(sigmas).to(device)
 
 
-def ays_11_sigmas(n, sigma_min, sigma_max, device='cpu'):
+def ays_11_sigmas(n, sigma_min, sigma_max, device="cpu"):
     # https://research.nvidia.com/labs/toronto-ai/AlignYourSteps/howto.html
 
     if shared.sd_model.is_sdxl:
@@ -202,14 +198,14 @@ def ays_11_sigmas(n, sigma_min, sigma_max, device='cpu'):
         sigmas[x] += sigma_min
 
     if n != len(sigmas):
-        sigmas = np.append(loglinear_interp(sigmas, n), [0.0])
+        sigmas = numpy.append(loglinear_interp(sigmas, n), [0.0])
     else:
         sigmas.append(0.0)
 
     return torch.FloatTensor(sigmas).to(device)
 
 
-def ays_32_sigmas(n, sigma_min, sigma_max, device='cpu'):
+def ays_32_sigmas(n, sigma_min, sigma_max, device="cpu"):
     if shared.sd_model.is_sdxl:
         sigmas = [14.61500000000000000, 11.14916180000000000, 8.505221270000000000, 6.488271510000000000, 5.437074020000000000, 4.603986190000000000, 3.898547040000000000, 3.274074570000000000, 2.743965270000000000, 2.299686590000000000, 1.954485140000000000, 1.671087150000000000, 1.428781520000000000, 1.231810090000000000, 1.067896490000000000, 0.925794430000000000, 0.802908860000000000, 0.696601210000000000, 0.604369030000000000, 0.528525520000000000, 0.467733440000000000, 0.413933790000000000, 0.362581860000000000, 0.310085170000000000, 0.265189250000000000, 0.223264610000000000, 0.176538770000000000, 0.139591920000000000, 0.105873810000000000, 0.055193690000000000, 0.028773340000000000, 0.015000000000000000]
     else:
@@ -222,17 +218,15 @@ def ays_32_sigmas(n, sigma_min, sigma_max, device='cpu'):
         sigmas[x] += sigma_min
 
     if n != len(sigmas):
-        sigmas = np.append(loglinear_interp(sigmas, n), [0.0])
+        sigmas = numpy.append(loglinear_interp(sigmas, n), [0.0])
     else:
         sigmas.append(0.0)
     return torch.FloatTensor(sigmas).to(device)
 
 
-def sigmoid_offset_sigmas(n, sigma_min, sigma_max, inner_model, device):
-    square_k = shared.opts.sigmoid_square_k
-    base_c = shared.opts.sigmoid_base_c
+def sigmoid_offset_sigmas(n, sigma_min, sigma_max, base_c, square_k, inner_model, device):
     total_timesteps = len(inner_model.sigmas)-1
-    ts = np.linspace(0, 1, n, endpoint=False)
+    ts = numpy.linspace(0, 1, n, endpoint=False)
     shift = 2.0 * (base_c - 0.5)
     def sigmoid(x):
         x = (8.0 * x - 4.0) + (shift * 4.0)
@@ -240,14 +234,14 @@ def sigmoid_offset_sigmas(n, sigma_min, sigma_max, inner_model, device):
             return 1.0
         if square_k * x < -700:
             return 0.0
-        return 1.0 / (1.0 + np.exp(-square_k * x))
-    transformed_ts = 1.0 - np.array([sigmoid(t) for t in ts])
+        return 1.0 / (1.0 + numpy.exp(-square_k * x))
+    transformed_ts = 1.0 - numpy.array([sigmoid(t) for t in ts])
 
     # range fix
     maximum = transformed_ts.max()
     transformed_ts /= maximum
 
-    mapped_ts = np.rint(transformed_ts * total_timesteps).astype(int)
+    mapped_ts = numpy.rint(transformed_ts * total_timesteps).astype(int)
     sigs = []
     for t in mapped_ts:
         sigs.append(float(inner_model.sigmas[t]))
@@ -398,26 +392,69 @@ def linear_actual_scheduler(n, sigma_min, sigma_max, inner_model, device):
     return torch.FloatTensor(sigs).to(device)
 
 
+def cosexpblend_flow_scheduler (n, sigma_min, sigma_max, inner_model, device):
+    flow = hasattr(inner_model.predictor, "shift") or hasattr(inner_model.predictor, "mu")
+
+    sigmas = []
+
+    if n == 1:
+        sigmas.append(sigma_max ** 0.5)
+    else:
+        if flow:
+            n += n
+
+        detail = numpy.interp(numpy.linspace(0, 1, n), numpy.linspace(0, 1, 5), [1.0, 1.0, 1.27, 1.05, 1.0])
+
+        K = (sigma_min / sigma_max)**(1/(n-1))
+        E = sigma_max
+        for x in range(n):
+            p = x / (n-1)
+            C = sigma_min + 0.5*(sigma_max-sigma_min)*(1 - math.cos(math.pi*(1 - p**0.5)))
+            sigmas.append(detail[x] * (C + p * (E - C)))
+            E *= K
+
+        if flow:
+            n //= 2
+            sigmas = sigmas[:n]
+
+    # force decreasing sigmas - precautionary
+    for x in range(1, n):
+        if sigmas[x] >= sigmas[x-1]:
+            sigmas[x] = sigmas[x-1] - 0.01
+
+    sigmas = torch.FloatTensor(sigmas)
+
+    if flow:
+        model_sigmas = inner_model.predictor.sigmas
+        sigmas /= sigmas[0].clone()
+        sigmas *= len(model_sigmas) - 1
+        sigmas = sigmas.to(dtype=torch.int, device=model_sigmas.device)
+        sigmas = model_sigmas[sigmas]
+
+    return torch.cat([sigmas, sigmas.new_zeros([1])]).to(device)
+
+
 schedulers = [
-    Scheduler('automatic', 'Automatic', None),
-    Scheduler('uniform', 'Uniform', uniform, need_inner_model=True),
-    Scheduler('karras', 'Karras', k_diffusion.sampling.get_sigmas_karras, default_rho=7.0),
-    Scheduler('exponential', 'Exponential', k_diffusion.sampling.get_sigmas_exponential),
-    Scheduler('polyexponential', 'Polyexponential', k_diffusion.sampling.get_sigmas_polyexponential, default_rho=1.0),
-    Scheduler('sgm_uniform', 'SGM Uniform', sgm_uniform, need_inner_model=True, aliases=['SGMUniform']),
-    Scheduler('kl_optimal', 'KL Optimal', kl_optimal),
-    Scheduler('simple', 'Simple', simple_scheduler, need_inner_model=True),
-    Scheduler('normal', 'Normal', normal_scheduler, need_inner_model=True),
-    Scheduler('ddim', 'DDIM', ddim_scheduler, need_inner_model=True),
-    Scheduler('beta', 'Beta', beta_scheduler, need_inner_model=True),
-    Scheduler('turbo', 'Turbo', turbo_scheduler, need_inner_model=True),
-    Scheduler('align_your_steps_GITS', 'Align Your Steps GITS', get_align_your_steps_sigmas_GITS),
-    Scheduler('align_your_steps_11', 'Align Your Steps 11', ays_11_sigmas, aliases=['Align Your Steps']),
-    Scheduler('align_your_steps_32', 'Align Your Steps 32', ays_32_sigmas),
-    Scheduler('sigmoid_offset', 'Sigmoid Offset', sigmoid_offset_sigmas, need_inner_model=True),
-    Scheduler('bong_tangent', 'Bong Tangent', bong_tangent_scheduler, need_inner_model=True),
-    Scheduler('linear_actual', 'Linear Actual', linear_actual_scheduler, need_inner_model=True),
-    Scheduler('linear_quadratic', 'Linear Quadratic', linear_quadratic_scheduler, need_inner_model=True),
+    Scheduler("automatic", "Automatic", None),
+    Scheduler("uniform", "Uniform", uniform, need_inner_model=True),
+    Scheduler("karras", "Karras", k_diffusion.sampling.get_sigmas_karras, default_rho=7.0),
+    Scheduler("exponential", "Exponential", k_diffusion.sampling.get_sigmas_exponential),
+    Scheduler("polyexponential", "Polyexponential", k_diffusion.sampling.get_sigmas_polyexponential, default_rho=1.0),
+    Scheduler("sgm_uniform", "SGM Uniform", sgm_uniform, need_inner_model=True, aliases=["SGMUniform"]),
+    Scheduler("kl_optimal", "KL Optimal", kl_optimal),
+    Scheduler("simple", "Simple", simple_scheduler, need_inner_model=True),
+    Scheduler("normal", "Normal", normal_scheduler, need_inner_model=True),
+    Scheduler("ddim", "DDIM", ddim_scheduler, need_inner_model=True),
+    Scheduler("beta", "Beta", beta_scheduler, need_inner_model=True),
+    Scheduler("turbo", "Turbo", turbo_scheduler, need_inner_model=True),
+    Scheduler("align_your_steps_GITS", "Align Your Steps GITS", get_align_your_steps_sigmas_GITS),
+    Scheduler("align_your_steps_11", "Align Your Steps 11", ays_11_sigmas, aliases=["Align Your Steps"]),
+    Scheduler("align_your_steps_32", "Align Your Steps 32", ays_32_sigmas),
+    Scheduler("sigmoid_offset", "Sigmoid Offset", sigmoid_offset_sigmas, need_inner_model=True),
+    Scheduler("bong_tangent", "Bong Tangent", bong_tangent_scheduler, need_inner_model=True),
+    Scheduler("linear_actual", "Linear Actual", linear_actual_scheduler, need_inner_model=True),
+    Scheduler("linear_quadratic", "Linear Quadratic", linear_quadratic_scheduler, need_inner_model=True),
+    Scheduler("cosexpflow", "CosineExponential Flow", cosexpblend_flow_scheduler, need_inner_model=True)
 ]
 
 schedulers_map = {**{x.name: x for x in schedulers}, **{x.label: x for x in schedulers}}
