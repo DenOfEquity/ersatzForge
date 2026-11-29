@@ -63,8 +63,8 @@ function modalKeyHandler(event) {
         closeModal();
         break;
     case "u":
-	    if (get_uiCurrentTab().innerText == 'Txt2img') {
-            gradioApp().getElementById('txt2img_upscale').click();
+	    if (get_uiCurrentTab().id == "tab_txt2img-button") {
+            gradioApp().getElementById("txt2img_upscale").click();
         }
         break;
     case "z":
@@ -135,6 +135,12 @@ function setup_gallery_lightbox() {
     if (fullImg_preview != null) {
         fullImg_preview.forEach(setupImageForLightbox);
     }
+    // setTimeout(function() {
+        // var fullImg_preview = get_uiCurrentTabContent().querySelectorAll('div[id$=_gallery].gradio-gallery > button > button > img');
+        // if (fullImg_preview != null) {
+            // fullImg_preview.forEach(setupImageForLightbox);
+        // }
+    // }, 250); // small delay to let gradio finish Gallery
 }
 
 let lightBoxModal = undefined;

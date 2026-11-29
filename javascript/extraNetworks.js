@@ -273,7 +273,7 @@ function updatePromptArea(text, textArea, isNeg) {
 }
 
 function cardClicked(textToAdd, textToAddNegative, allowNegativePrompt) {
-    var tabname = get_uiCurrentTab().innerText == "Txt2img" ? "txt2img" : "img2img";
+    var tabname = get_uiCurrentTab().id == "tab_txt2img-button" ? "txt2img" : "img2img";
 
     if (textToAddNegative.length > 0) {
         updatePromptArea(textToAdd, gradioApp().querySelector("#" + tabname + "_prompt > label > textarea"));
@@ -724,10 +724,10 @@ function toggle_extra_networks_full() {
 
         jbr.style.height = "100vh";
 
-        cc.style.maxHeight = "87vh";
-        hc.style.maxHeight = "87vh";
-        lc.style.maxHeight = "87vh";
-        tc.style.maxHeight = "87vh";
+        cc.style.maxHeight = "86vh";
+        hc.style.maxHeight = "86vh";
+        lc.style.maxHeight = "86vh";
+        tc.style.maxHeight = "86vh";
     }
     else {
         enm.style.top = "35%";
@@ -736,10 +736,10 @@ function toggle_extra_networks_full() {
 
         jbr.style.height = "65vh";
 
-        cc.style.maxHeight = "50vh";
-        hc.style.maxHeight = "50vh";
-        lc.style.maxHeight = "50vh";
-        tc.style.maxHeight = "50vh";
+        cc.style.maxHeight = "51vh";
+        hc.style.maxHeight = "51vh";
+        lc.style.maxHeight = "51vh";
+        tc.style.maxHeight = "51vh";
     }
 }
 
