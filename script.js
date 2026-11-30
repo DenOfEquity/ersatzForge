@@ -152,8 +152,6 @@ document.addEventListener("keydown", function(e) {
     const skipButton = get_uiCurrentTabContent().querySelector("button[id$=_skip]");
 
     if (isEnter) {
-        deBounceAll();
-
         if (isCtrlKey) {
             if (interruptButton.style.display === "none" || interruptButton.style.display === "") {
                 generateButton.click();
