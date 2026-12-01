@@ -1307,13 +1307,13 @@ body.resizing .resize-handle {
     flex: 1;
     font-size: 1rem;
     overflow: clip auto !important;
-	max-height: 50vh;
+    max-height: 51vh;
 }
 
 .extra-network-pane .extra-network-cards {
     flex: 1;
     overflow: auto  !important;
-	max-height: 50vh;
+    max-height: 51vh;
 }
 
 .extra-network-pane .extra-network-tree .tree-list {
@@ -1325,6 +1325,9 @@ body.resizing .resize-handle {
     overflow: hidden;
 }
 
+.extra-network-pane div.card:last-child {
+    margin-bottom: 0.5rem !important;
+}
 
 *::-webkit-scrollbar {
     background-color: transparent;
