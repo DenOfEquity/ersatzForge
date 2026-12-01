@@ -3,5 +3,5 @@
   "title": "Chatterbox Turbo (3.8 GB)",
   "repo_id": null,
   "revision": null,
-  "block_uninstall": "True"
+  "block_uninstall": true
 }

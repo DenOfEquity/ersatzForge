@@ -3,5 +3,5 @@
   "title": "Florence-2: Image Captioning and Object Detection",
   "repo_id": null,
   "revision": null,
-  "block_uninstall": "True"
+  "block_uninstall": true
 }
