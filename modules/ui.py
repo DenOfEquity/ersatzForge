@@ -371,7 +371,14 @@ def create_ui():
                         scripts.scripts_txt2img.setup_ui_for_section(category)
 
             hr_resolution_preview_inputs = [enable_hr, width, height, hr_scale, hr_resize_x, hr_resize_y]
-            for component in hr_resolution_preview_inputs:
+            for component in hr_resolution_preview_inputs[:4]:
+                component.change(
+                    fn=calc_resolution_hires,
+                    inputs=hr_resolution_preview_inputs,
+                    outputs=[hr_final_resolution],
+                    show_progress="hidden",
+                )
+            for component in hr_resolution_preview_inputs[4:]:
                 component.change(
                     fn=calc_resolution_hires,
                     js="onCalcResolutionHires",
