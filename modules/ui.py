@@ -315,7 +315,7 @@ def create_ui():
                         with gr.Row():
                             distilled_cfg_scale = gr.Slider(minimum=0.0, maximum=30.0, step=0.1, label="Distilled CFG scale", value=3.5, elem_id="txt2img_distilled_cfg_scale", visible=False)
                             cfg_scale = gr.Slider(minimum=1.0, maximum=30.0, step=0.1, label="CFG scale", value=7.0, elem_id="txt2img_cfg_scale")
-                            cfg_scale.change(lambda x: gr.update(interactive=(x != 1)), inputs=[cfg_scale], outputs=[toprow.negative_prompt], show_progress="hidden")
+                            cfg_scale.change(fn=None, js="onCFG_t2i", inputs=[cfg_scale], outputs=None, show_progress="hidden")
 
                     elif category == "checkboxes":
                         with FormRow(elem_classes="checkboxes-row", variant="compact"):
@@ -340,6 +340,7 @@ def create_ui():
                                 with FormRow(elem_id="txt2img_hires_fix_row_cfg", variant="compact"):
                                     hr_distilled_cfg = gr.Slider(minimum=0.0, maximum=30.0, step=0.1, label="HiRes Distilled CFG scale", value=3.5, elem_id="txt2img_hr_distilled_cfg", visible=False)
                                     hr_cfg = gr.Slider(minimum=1.0, maximum=30.0, step=0.1, label="HiRes CFG scale", value=7.0, elem_id="txt2img_hr_cfg")
+                                    hr_cfg.change(fn=None, js="onCFG_t2i_hr", inputs=[hr_cfg], outputs=None, show_progress="hidden")
 
                                 with FormRow(elem_id="txt2img_hires_fix_row3", variant="compact"):
                                     hr_checkpoint_name = gr.Dropdown(label="HiRes checkpoint", elem_id="hr_checkpoint", choices=["Use same checkpoint"] + main_entry.ckpt_list, value="Use same checkpoint", scale=2)
@@ -354,8 +355,6 @@ def create_ui():
                                 with FormRow(elem_id="txt2img_hires_fix_row4", variant="compact"):
                                     hr_prompt = gr.Textbox(label="HiRes prompt", elem_id="hires_prompt", show_label=False, lines=3, placeholder="HiRes prompt. Leave empty to use the same prompt as in first pass.", elem_classes=["prompt"], value="")
                                     hr_negative_prompt = gr.Textbox(label="HiRes negative prompt", elem_id="hires_neg_prompt", show_label=False, lines=3, placeholder="HiRes negative prompt. Leave empty to use the same negative prompt as in first pass.", elem_classes=["prompt"], value="")
-
-                                hr_cfg.change(lambda x: gr.update(interactive=(x != 1)), inputs=[hr_cfg], outputs=[hr_negative_prompt], show_progress="hidden")
 
                             scripts.scripts_txt2img.setup_ui_for_section(category)
 
@@ -607,7 +606,7 @@ def create_ui():
                             distilled_cfg_scale = gr.Slider(minimum=0.0, maximum=30.0, step=0.1, label="Distilled CFG scale", value=3.5, elem_id="img2img_distilled_cfg_scale", visible=False)
                             cfg_scale = gr.Slider(minimum=1.0, maximum=30.0, step=0.1, label="CFG scale", value=7.0, elem_id="img2img_cfg_scale")
                             image_cfg_scale = gr.Slider(minimum=0, maximum=3.0, step=0.05, label="Image CFG scale", value=1.5, elem_id="img2img_image_cfg_scale", visible=False)
-                            cfg_scale.change(lambda x: gr.update(interactive=(x != 1)), inputs=[cfg_scale], outputs=[toprow.negative_prompt], show_progress="hidden")
+                            cfg_scale.change(fn=None, js="onCFG_i2i", inputs=[cfg_scale], outputs=None, show_progress="hidden")
                             denoising_strength = gr.Slider(minimum=0.0, maximum=1.0, step=0.01, label="Denoising strength", value=0.75, elem_id="img2img_denoising_strength")
 
                     elif category == "checkboxes":
