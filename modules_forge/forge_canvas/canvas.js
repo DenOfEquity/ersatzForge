@@ -300,7 +300,6 @@ class ForgeCanvas {
                 this.dragging = false;
             }
             this.drawingCanvas.style.cursor = (this.no_scribbles) ? "" : "crosshair";
-            if (this.img && !this.no_scribbles) this.scribbleIndicator.style.display = "inline-block";
         });
 
         const resizeLine = document.getElementById(`resizeLine_${this.uuid}`);
@@ -411,7 +410,6 @@ class ForgeCanvas {
             document.addEventListener("paste", (e) => { // event listener on container instead?
                 if (this.pointerInsideContainer) {
                     this.handlePaste(e);
-                    if (this.img && !this.no_scribbles) this.scribbleIndicator.style.display = "inline-block";
                 }
             });
         }
@@ -515,7 +513,7 @@ class ForgeCanvas {
         const stepWidth = Math.max(1, (outerWidth - innerWidth) / 24);
         const steps = (outerWidth - innerWidth) / stepWidth;
 
-       drawContext.globalAlpha = 1.0 - Math.pow(1.0 - Math.min(this.scribbleAlpha / 100, 0.95), 1 / steps);
+        drawContext.globalAlpha = 1.0 - Math.pow(1.0 - Math.min(this.scribbleAlpha / 100, 0.95), 1 / steps);
 
         for (let i = 0; i < steps; i++) {
             drawContext.lineWidth = innerWidth + stepWidth * i;
@@ -650,6 +648,7 @@ class ForgeCanvas {
         this.img = null;
         const image = document.getElementById(`image_${this.uuid}`);
         this.drawContext.clearRect(0, 0, this.drawingCanvas.width, this.drawingCanvas.height);
+        this.drawingCanvas.style.cursor = "";
         image.src = "";
         image.style.width = "0";
         image.style.height = "0";
@@ -666,14 +665,39 @@ class ForgeCanvas {
 
         let save = false;
         if (currentImageData) {
-            const buf1 = new Uint32Array(imageData.data.buffer);
-            const buf2 = new Uint32Array(currentImageData.data.buffer);
+            if (this.temp_draw_points.length > 0) {
+                const lineHalfWidth = Math.max(1, (this.scribbleWidth / this.imgScale) * 10);
+                let minX = this.drawingCanvas.width - 1,  maxX = 0;
+                let minY = this.drawingCanvas.height - 1, maxY = 0;
 
-            for (let i = 0; i < buf1.length; i++) {
-                if (buf1[i] !== buf2[i]) {
-                    save = true;
-                    break;
+                for (const [x, y] of this.temp_draw_points) {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
                 }
+
+                minX = Math.max(0, Math.floor(minX - lineHalfWidth));
+                minY = Math.max(0, Math.floor(minY - lineHalfWidth));
+                maxX = Math.min(this.drawingCanvas.width - 1,  Math.ceil(maxX + lineHalfWidth));
+                maxY = Math.min(this.drawingCanvas.height - 1, Math.ceil(maxY + lineHalfWidth));
+
+                this.temp_draw_points = [];
+            
+                const buf1 = new Uint32Array(imageData.data.buffer);
+                const buf2 = new Uint32Array(currentImageData.data.buffer);
+                for (let y = minY; y <= maxY; y++) {
+                    let bufPos = y * this.drawingCanvas.width + minX;
+                    for (let x = 0; x <= maxX - minX; x++) {
+                        if (buf1[bufPos + x] !== buf2[bufPos + x]) {
+                            save = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            else {
+                save = true;
             }
         }
         else {
@@ -690,7 +714,7 @@ class ForgeCanvas {
                 this.history.splice(9, 1);
                 this.history.splice(7, 1);
                 this.history.splice(4, 1);
-                this.history.splice(Math.floor(Math.random()*1.75), 1);
+                this.history.splice(1, 1);
                 this.historyIndex -= 4;
             }
             this.updateDrawingData();
