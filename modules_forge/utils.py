@@ -10,11 +10,11 @@ from backend import memory_management
 def prepare_free_memory(aggressive=False):
     if aggressive:
         memory_management.unload_all_models()
-        print('Cleanup all memory.')
+        print("Cleanup all memory.")
         return
 
     memory_management.free_memory(memory_required=0, device=memory_management.get_torch_device())
-    print('Cleanup minimal inference memory.')
+    print("Cleanup minimal inference memory.")
     return
 
 
@@ -27,8 +27,8 @@ def apply_circular_forge(model, tiling_enabled="None"):
     model.tiling_enabled = tiling_enabled
 
     def __replacementConv2DForward(self, input: torch.Tensor, weight: torch.Tensor, bias: Optional[torch.Tensor]):
-        modeX = 'circular' if 'X' in model.tiling_enabled else 'constant'
-        modeY = 'circular' if 'Y' in model.tiling_enabled else 'constant'
+        modeX = "circular" if "X" in model.tiling_enabled else "constant"
+        modeY = "circular" if "Y" in model.tiling_enabled else "constant"
         paddingX = (self._reversed_padding_repeated_twice[0], self._reversed_padding_repeated_twice[1], 0, 0)
         paddingY = (0, 0, self._reversed_padding_repeated_twice[2], self._reversed_padding_repeated_twice[3])        
         
@@ -119,12 +119,8 @@ def torch_bgr_to_pil_image(tensor: torch.Tensor) -> Image.Image:
         tensor = tensor.squeeze(0)
     assert tensor.ndim == 3, f"{tensor.shape} does not describe a CHW tensor"
 
-    arr = tensor.to(torch.float32).clamp_(0, 1).cpu().numpy()  # clamp
-    arr = 255.0 * np.moveaxis(arr, 0, 2)  # CHW to HWC, rescale
-    arr = arr.round().astype(np.uint8)
-    arr = arr[:, :, ::-1]  # flip BGR to RGB
-    return Image.fromarray(arr, "RGB")
-
+    arr = tensor.to(torch.float32).clamp_(0, 1).mul_(255.0).round().to(torch.uint8)
+    return Image.fromarray(arr.flip(0).permute(1, 2, 0).cpu().numpy(), "RGB")
 
 def pad64(x):
     return int(np.ceil(float(x) / 64.0) * 64 - x)
@@ -143,7 +139,7 @@ def resize_image_with_pad(img, resolution):
     W_target = int(np.round(float(W_raw) * k))
     img = cv2.resize(img, (W_target, H_target), interpolation=interpolation)
     H_pad, W_pad = pad64(H_target), pad64(W_target)
-    img_padded = np.pad(img, [[0, H_pad], [0, W_pad], [0, 0]], mode='edge')
+    img_padded = np.pad(img, [[0, H_pad], [0, W_pad], [0, 0]], mode="edge")
 
     def remove_pad(x):
         return safer_memory(x[:H_target, :W_target])
