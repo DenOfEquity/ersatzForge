@@ -273,8 +273,7 @@ class StableDiffusionProcessing:
             if torch.is_tensor(image_mask):
                 conditioning_mask = image_mask
             else:
-                conditioning_mask = np.array(image_mask.convert("L"))
-                conditioning_mask = conditioning_mask.astype(np.float32) / 255.0
+                conditioning_mask = np.array(image_mask.convert("L"), dtype=np.float32) / 255.0
                 conditioning_mask = torch.from_numpy(conditioning_mask[None, None])
 
                 if round_image_mask:
@@ -1359,13 +1358,13 @@ class StableDiffusionProcessingTxt2Img(StableDiffusionProcessing):
         if self.firstpass_image is not None and self.enable_hr:
             # here we don't need to generate image, we just take self.firstpass_image and prepare it for HiRes fix
             if self.latent_scale_mode is None:
-                image = np.array(self.firstpass_image).astype(np.float32) / 255.0 * 2.0 - 1.0
+                image = np.array(self.firstpass_image, dtype=np.float32) / 255.0 * 2.0 - 1.0
                 image = np.moveaxis(image, 2, 0)
 
                 samples = None
                 decoded_samples = torch.asarray(np.expand_dims(image, 0))
             else:
-                image = np.array(self.firstpass_image).astype(np.float32) / 255.0
+                image = np.array(self.firstpass_image, dtype=np.float32) / 255.0
                 image = np.moveaxis(image, 2, 0)
                 image = torch.from_numpy(np.expand_dims(image, axis=0))
                 image = image.to(shared.device, dtype=torch.float32)
@@ -1524,7 +1523,7 @@ class StableDiffusionProcessingTxt2Img(StableDiffusionProcessing):
                 save_intermediate(image, i)
 
                 image = images.resize_image(0, image, target_width, target_height, upscaler_name=self.hr_upscaler)
-                image = np.array(image).astype(np.float32) / 255.0
+                image = np.array(image, dtype=np.float32) / 255.0
                 image = np.moveaxis(image, 2, 0)
                 batch_images.append(image)
 
@@ -1769,8 +1768,8 @@ class StableDiffusionProcessingImg2Img(StableDiffusionProcessing):
                     print(message)
             else:
                 image_mask = images.resize_image(self.resize_mode, image_mask, self.width, self.height)
-                np_mask = np.array(image_mask)
-                np_mask = np.clip((np_mask.astype(np.float32)) * 2, 0, 255).astype(np.uint8)
+                np_mask = np.array(image_mask, dtype=np.float32)
+                np_mask = np.clip(np_mask * 2, 0, 255).astype(np.uint8)
                 self.mask_for_overlay = Image.fromarray(np_mask)
 
             self.overlay_images = []
@@ -1787,9 +1786,7 @@ class StableDiffusionProcessingImg2Img(StableDiffusionProcessing):
         for img in self.init_images:
             if self.sd_model.is_qwen21:
                 image = img
-            elif self.sd_model.is_cosmos_predict2 and self.sd_model.forge_objects.vae.first_stage_model.in_channels == 4:
-                image = img
-            elif self.sd_model.is_flux2 and self.sd_model.forge_objects.vae.first_stage_model.in_channels == 4:
+            elif (self.sd_model.is_cosmos_predict2 or self.sd_model.is_flux2) and self.sd_model.forge_objects.vae.first_stage_model.in_channels == 4:
                 image = img
             else:
                 image = images.flatten(img, opts.img2img_background_color)
@@ -1828,7 +1825,7 @@ class StableDiffusionProcessingImg2Img(StableDiffusionProcessing):
             if add_color_corrections:
                 self.color_corrections.append(setup_color_correction(image))
 
-            image = np.array(image).astype(np.float32) / 255.0
+            image = np.array(image, dtype=np.float32) / 255.0
             image = np.moveaxis(image, 2, 0)
 
             imgs.append(image)
