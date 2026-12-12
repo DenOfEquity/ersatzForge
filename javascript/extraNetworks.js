@@ -476,14 +476,30 @@ function clickLoraRefresh() {
     targets.forEach(function(t) {
         const tab = gradioApp().getElementById(t + "-button");
         if (tab && tab.getAttribute("aria-selected") == "true") {
-			var applyFunction = extraNetworksApplyFilter[t];
+            var applyFunction = extraNetworksApplyFilter[t];
 
-			if (applyFunction) {
-				applyFunction(true);
-			}
+            if (applyFunction) {
+                applyFunction(true);
+            }
         }
     });
 }
+
+let EN_modal_unseen = true;
+function on_EN_modal_1st() {
+    if (EN_modal_unseen) {
+        EN_modal_unseen = false;
+        const targets = ["txt2img_checkpoints", "txt2img_hypernetworks", "txt2img_loras", "txt2img_textual_inversions"];
+        targets.forEach(function(t) {
+            var applyFunction = extraNetworksApplyFilter[t];
+
+            if (applyFunction) {
+                applyFunction(true);
+            }
+        });
+    }
+}
+
 
 function extraNetworksControlRefreshOnClick(event, tabname, extra_networks_tabname) {
     /**
