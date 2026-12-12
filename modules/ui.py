@@ -810,17 +810,6 @@ def create_ui():
             extra_networks_ui = ui_extra_networks.create_ui(txt2img_interface, "txt2img")
             ui_extra_networks.setup_ui(extra_networks_ui, output_panel_t.gallery, output_panel_i.gallery)
 
-            # with gr.Tab("Misc.", id="txt2img_misc") as en_tab_misc:
-                # with gr.Row():
-                    # with gr.Column():
-                        # markdown_input = gr.Textbox(label="Markdown input", value="", lines=11, elem_classes=["prompt"])
-
-                    # with gr.Column():
-                        # go_button = gr.Button("Check markdown")
-                        # markdown_output = gr.Markdown("", height="60vh")
-
-                        # go_button.click(fn=lambda x:x, inputs=markdown_input, outputs=markdown_output, show_progress="hidden")
-
             with gr.Tab("JSON builder") as en_tab_json_builder:
                 gr.HTML(show_label=False, elem_id="sd-forge-json-builder")
 
@@ -851,8 +840,8 @@ def create_ui():
             shared.modal_visible = False
 
         modal.blur(fn=modal_hidden, inputs=None, outputs=None, show_progress="hidden")
-        modal_show_btn_txt2img.click(fn=modal_toggle, inputs=None, outputs=[modal], show_progress="hidden")
-        modal_show_btn_img2img.click(fn=modal_toggle, inputs=None, outputs=[modal], show_progress="hidden")
+        modal_show_btn_txt2img.click(fn=modal_toggle, js="on_EN_modal_1st", inputs=None, outputs=[modal], show_progress="hidden")
+        modal_show_btn_img2img.click(fn=modal_toggle, js="on_EN_modal_1st", inputs=None, outputs=[modal], show_progress="hidden")
 
         infotext_utils.connect_paste_params_buttons()
 
