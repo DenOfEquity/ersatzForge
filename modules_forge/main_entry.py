@@ -129,7 +129,7 @@ def make_checkpoint_manager_ui():
         if len(sd_models.checkpoints_list) > 0:
             shared.opts.set("sd_model_checkpoint", next(iter(sd_models.checkpoints_list.values())).name)
 
-    ui_forge_preset = gr.Dropdown(label="Preset", show_label=False, elem_id="forge_ui_preset", value=None, 
+    ui_forge_preset = gr.Dropdown(label="Preset", show_label=False, elem_id="forge_ui_preset", value=getattr(shared.opts, "forge_preset", "all"), 
                                   choices=["all", "anima", "chroma", "ernie", "flux", "klein", "krea2", "moss", "qwen2.1", "sd", "sd3", "xl", "zimage"], scale=0, filterable=False)
 
     ui_checkpoint = gr.Dropdown(
@@ -360,14 +360,17 @@ def forge_main_entry():
     ui_forge_preset.change(on_preset_change, inputs=[ui_forge_preset], outputs=output_targets, show_progress="hidden").then(
                           js="clickLoraRefresh", fn=None, show_progress="hidden")
 
-# not setting on startup
-#    Context.root_block.load(on_preset_change, inputs=None, outputs=output_targets, show_progress="hidden")
+    Context.root_block.load(on_preset_change_keep_additional, inputs=[ui_forge_preset], outputs=output_targets, show_progress="hidden")
 
-    refresh_model_loading_parameters() # necessary?
+    refresh_model_loading_parameters()
     return
 
 
-def on_preset_change(preset=None):
+def on_preset_change_keep_additional(preset):
+    return on_preset_change(preset, False)
+
+
+def on_preset_change(preset=None, update_additional=True):
     if preset is None:
         preset = getattr(shared.opts, "forge_preset", "all")
     else:
@@ -432,7 +435,7 @@ def on_preset_change(preset=None):
         if len(codes) >= 9:
             codes = [c.strip() for c in codes]
             return [
-                gr.skip() if len(codes) == 9 else codes[9:],          #vae_te
+                gr.skip() if len(codes) == 9 or not update_additional else codes[9:],          #vae_te
                 gr.update(visible=False) if codes[0] == "None" else gr.update(visible=True, value=int(codes[0])),   # ui_clip_skip
                 gr.skip(),  #storage type
                 gr.update(visible=False, value=0) if codes[1] == "None" else gr.update(visible=True, value=int(codes[1])),   # mem
@@ -461,7 +464,7 @@ def on_preset_change(preset=None):
 
             p = "flux" if preset == "chroma" else preset
             return [
-                gr.update(value=getattr(shared.opts, f"{p}_vae_te", [""])),
+                gr.skip() if not update_additional else gr.update(value=getattr(shared.opts, f"{p}_vae_te", [""])),
                 gr.update(visible=(preset in ["flux", "sd", "sd3", "xl"])),                                     # ui_clip_skip
                 gr.update(value=getattr(shared.opts, f"{p}_unet_dtype", "Automatic")),
                 gr.update(value=model_mem),
