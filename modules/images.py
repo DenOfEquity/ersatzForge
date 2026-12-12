@@ -379,13 +379,13 @@ def get_sampler_scheduler(p, sampler):
 
 class FilenameGenerator:
     replacements = {
-        'basename': lambda self: self.basename or 'img',
-        'seed': lambda self: self.seed if self.seed is not None else '',
+        'basename': lambda self: self.basename or "img",
+        'seed': lambda self: self.seed if self.seed is not None else "",
         'seed_first': lambda self: self.seed if self.p.batch_size == 1 else self.p.all_seeds[0],
         'seed_last': lambda self: NOTHING_AND_SKIP_PREVIOUS_TEXT if self.p.batch_size == 1 else self.p.all_seeds[-1],
         'steps': lambda self:  self.p and self.p.steps,
         'cfg': lambda self: self.p and self.p.cfg_scale,
-        'distilled-cfg': lambda self: self.p and self.p.distilled_cfg_scale if self.p.sd_model.use_distilled_cfg_scale else '',
+        'distilled-cfg': lambda self: self.p and self.p.distilled_cfg_scale if self.p.sd_model.use_distilled_cfg_scale else "",
         'width': lambda self: self.image.width,
         'height': lambda self: self.image.height,
         'styles': lambda self: self.p and sanitize_filename_part(", ".join([style for style in self.p.styles if not style == "None"]) or "None", replace_spaces=False),
@@ -394,21 +394,23 @@ class FilenameGenerator:
         'scheduler': lambda self: self.p and get_sampler_scheduler(self.p, False),
         'model_hash': lambda self: getattr(self.p, "sd_model_hash", shared.sd_model.sd_model_hash),
         'model_name': lambda self: sanitize_filename_part(shared.sd_model.sd_checkpoint_info.name_for_extra, replace_spaces=False),
-        'date': lambda self: datetime.datetime.now().strftime('%Y-%m-%d'),
+        'date': lambda self: datetime.datetime.now().strftime("%Y-%m-%d"),
         'datetime': lambda self, *args: self.datetime(*args),  # accepts formats: [datetime], [datetime<Format>], [datetime<Format><Time Zone>]
         'job_timestamp': lambda self: getattr(self.p, "job_timestamp", shared.state.job_timestamp),
         'prompt_hash': lambda self, *args: self.string_hash(self.prompt, *args),
         'negative_prompt_hash': lambda self, *args: self.string_hash(self.p.negative_prompt, *args),
         'full_prompt_hash': lambda self, *args: self.string_hash(f"{self.p.prompt} {self.p.negative_prompt}", *args),  # a space in between to create a unique string
+        "preset": lambda self: self.p.process_opts["forge_preset"] if self.p.process_opts["forge_preset"] != "all" else "",
+        "model_architecture": lambda self: self.p.sd_model.__class__.__name__.lower(),
         'prompt': lambda self: sanitize_filename_part(self.prompt),
         'prompt_no_styles': lambda self: self.prompt_no_style(),
         'prompt_spaces': lambda self: sanitize_filename_part(self.prompt, replace_spaces=False),
         'prompt_words': lambda self: self.prompt_words(),
-        'batch_number': lambda self: NOTHING_AND_SKIP_PREVIOUS_TEXT if self.p.batch_size == 1 or self.zip else self.p.batch_index + 1,
+        'batch_number': lambda self: NOTHING_AND_SKIP_PREVIOUS_TEXT if self.p.batch_size == 1 else self.p.batch_index + 1,
         'batch_size': lambda self: self.p.batch_size,
-        'generation_number': lambda self: NOTHING_AND_SKIP_PREVIOUS_TEXT if (self.p.n_iter == 1 and self.p.batch_size == 1) or self.zip else self.p.iteration * self.p.batch_size + self.p.batch_index + 1,
+        'generation_number': lambda self: NOTHING_AND_SKIP_PREVIOUS_TEXT if (self.p.n_iter == 1 and self.p.batch_size == 1) else self.p.iteration * self.p.batch_size + self.p.batch_index + 1,
         'hasprompt': lambda self, *args: self.hasprompt(*args),  # accepts formats:[hasprompt<prompt1|default><prompt2>..]
-        'clip_skip': lambda self: opts.data["CLIP_stop_at_last_layers"],
+        'clip_skip': lambda self: self.p.process_opts["CLIP_stop_at_last_layers"],
         'denoising': lambda self: self.p.denoising_strength if self.p and self.p.denoising_strength else NOTHING_AND_SKIP_PREVIOUS_TEXT,
         'user': lambda self: self.p.user,
         'none': lambda self: '',  # Overrides the default, so you can get just the sequence number
@@ -416,12 +418,11 @@ class FilenameGenerator:
     }
     default_time_format = '%Y%m%d%H%M%S'
 
-    def __init__(self, p, seed, prompt, image, zip=False, basename=""):
+    def __init__(self, p, seed, prompt, image, basename=""):
         self.p = p
         self.seed = seed
         self.prompt = prompt
         self.image = image
-        self.zip = zip
         self.basename = basename
 
     def hasprompt(self, *args):
@@ -504,6 +505,12 @@ class FilenameGenerator:
                 pattern, arg = m.groups()
                 pattern_args.insert(0, arg)
 
+            if pattern.endswith(("-", "_")):
+                spacer = pattern[-1]
+                pattern = pattern[:-1]
+            else:
+                spacer = False
+
             fun = self.replacements.get(pattern.lower())
             if fun is not None:
                 try:
@@ -514,8 +521,13 @@ class FilenameGenerator:
 
                 if replacement == NOTHING_AND_SKIP_PREVIOUS_TEXT:
                     continue
+                elif replacement == "":
+                    res += text
+                    continue
                 elif replacement is not None:
                     res += text + str(replacement)
+                    if spacer:
+                        res += spacer
                     continue
 
             res += f'{text}[{pattern}]'
