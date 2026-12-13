@@ -29,28 +29,12 @@ from openpose.util import draw_poses, encode_poses_as_json#, decode_json_as_pose
 from typing import Tuple, List, Callable, Union
 
 
-class PreprocessorOpenPose(Preprocessor):
-    def __init__(self, name, body, hand, face):
-        super().__init__()
-        self.name = name
-        self.tags = ['OpenPose']
-        self.model_filename_filters = ['pose']
-        self.slider_1 = PreprocessorParameter(visible=False)
-        self.slider_2 = PreprocessorParameter(visible=False)
-        self.sorting_priority = 100
+class OpenPose_common:
+    body_estimation = None
+    hand_estimation = None
+    face_estimation = None
 
-        self.body_estimation = None
-        self.hand_estimation = None
-        self.face_estimation = None
-
-        self.include_body = body
-        self.include_hand = hand
-        self.include_face = face
-
-        self.device = devices.get_device_for('controlnet')
-
-        self.cache = None
-        self.cacheHash = None
+    device = devices.get_device_for("controlnet")
 
     def load_model(self):
         model_dir = os.path.join(preprocessor_dir, "openpose")
@@ -76,29 +60,33 @@ class PreprocessorOpenPose(Preprocessor):
         self.hand_estimation = Hand(hand_model_path)
         self.face_estimation = Face(face_model_path)
 
-    def unload_model(self):
-        if self.body_estimation is not None:
-            self.body_estimation.model.to("cpu")
-            self.hand_estimation.model.to("cpu")
-            self.face_estimation.model.to("cpu")
+        self.body_estimation.cn_device = self.device
+        self.hand_estimation.cn_device = self.device
+        self.face_estimation.cn_device = self.device
 
-    def detect_hands(
-        self, body: BodyResult, oriImg
-    ) -> Tuple[Union[HandResult, None], Union[HandResult, None]]:
+    def model_to_device(self, include_hand, include_face):
+        self.body_estimation.model = self.body_estimation.model.to(self.device)
+        if include_hand:
+            self.hand_estimation.model = self.hand_estimation.model.to(self.device)
+        if include_face:
+            self.face_estimation.model = self.face_estimation.model.to(self.device)
+
+    def model_offload(self, include_hand, include_face):
+        self.body_estimation.model = self.body_estimation.model.to("cpu")
+        if include_hand:
+            self.hand_estimation.model = self.hand_estimation.model.to("cpu")
+        if include_face:
+            self.face_estimation.model = self.face_estimation.model.to("cpu")
+
+    def detect_hands(self, body: BodyResult, oriImg) -> Tuple[Union[HandResult, None], Union[HandResult, None]]:
         left_hand = None
         right_hand = None
         H, W, _ = oriImg.shape
         for x, y, w, is_left in util.handDetect(body, oriImg):
-            peaks = self.hand_estimation(oriImg[y : y + w, x : x + w, :]).astype(
-                numpy.float32
-            )
+            peaks = self.hand_estimation(oriImg[y : y + w, x : x + w, :]).astype(numpy.float32)
             if peaks.ndim == 2 and peaks.shape[1] == 2:
-                peaks[:, 0] = numpy.where(peaks[:, 0] < 1e-6, -1, peaks[:, 0] + x) / float(
-                    W
-                )
-                peaks[:, 1] = numpy.where(peaks[:, 1] < 1e-6, -1, peaks[:, 1] + y) / float(
-                    H
-                )
+                peaks[:, 0] = numpy.where(peaks[:, 0] < 1e-6, -1, peaks[:, 0] + x) / float(W)
+                peaks[:, 1] = numpy.where(peaks[:, 1] < 1e-6, -1, peaks[:, 1] + y) / float(H)
 
                 hand_result = [Keypoint(x=peak[0], y=peak[1]) for peak in peaks]
 
@@ -117,9 +105,7 @@ class PreprocessorOpenPose(Preprocessor):
         x, y, w = face
         H, W, _ = oriImg.shape
         heatmaps = self.face_estimation(oriImg[y : y + w, x : x + w, :])
-        peaks = self.face_estimation.compute_peaks_from_heatmaps(heatmaps).astype(
-            numpy.float32
-        )
+        peaks = self.face_estimation.compute_peaks_from_heatmaps(heatmaps).astype(numpy.float32)
         if peaks.ndim == 2 and peaks.shape[1] == 2:
             peaks[:, 0] = numpy.where(peaks[:, 0] < 1e-6, -1, peaks[:, 0] + x) / float(W)
             peaks[:, 1] = numpy.where(peaks[:, 1] < 1e-6, -1, peaks[:, 1] + y) / float(H)
@@ -127,9 +113,7 @@ class PreprocessorOpenPose(Preprocessor):
 
         return None
 
-    def detect_poses(
-        self, oriImg, include_hand=False, include_face=False
-    ) -> List[HumanPoseResult]:
+    def detect_poses(self, oriImg, include_hand=False, include_face=False) -> List[HumanPoseResult]:
         """
         Detect poses in the given image.
             Args:
@@ -141,10 +125,6 @@ class PreprocessorOpenPose(Preprocessor):
             List[HumanPoseResult]: A list of HumanPoseResult objects containing the detected poses.
         """
 
-        self.body_estimation.cn_device = self.device
-        self.hand_estimation.cn_device = self.device
-        self.face_estimation.cn_device = self.device
-
         oriImg = oriImg[:, :, ::-1].copy()
         H, W, C = oriImg.shape
         with torch.no_grad():
@@ -155,17 +135,15 @@ class PreprocessorOpenPose(Preprocessor):
             for body in bodies:
                 left_hand, right_hand, face = (None,) * 3
                 if include_hand:
-                    left_hand, right_hand = self.detect_hands(body, oriImg)
+                    left_hand, right_hand = self.detect_hands(self, body, oriImg)
                 if include_face:
-                    face = self.detect_face(body, oriImg)
+                    face = self.detect_face(self, body, oriImg)
 
                 results.append(
                     HumanPoseResult(
                         BodyResult(
                             keypoints=[
-                                Keypoint(
-                                    x=keypoint.x / float(W), y=keypoint.y / float(H)
-                                )
+                                Keypoint(x=keypoint.x / float(W), y=keypoint.y / float(H))
                                 if keypoint is not None
                                 else None
                                 for keypoint in body.keypoints
@@ -181,20 +159,38 @@ class PreprocessorOpenPose(Preprocessor):
 
             return results
 
+
+class PreprocessorOpenPose(Preprocessor):
+    def __init__(self, name, body, hand, face):
+        super().__init__()
+        self.name = name
+        self.tags = ["OpenPose"]
+        self.model_filename_filters = ["pose"]
+        self.slider_1 = PreprocessorParameter(visible=False)
+        self.slider_2 = PreprocessorParameter(visible=False)
+        self.sorting_priority = 100
+
+        self.include_body = body
+        self.include_hand = hand
+        self.include_face = face
+
+        self.cache = None
+        self.cacheHash = None
+
     def __call__(self, input_image, resolution=512, slider_1=None, slider_2=None, slider_3=None, json_pose_callback: Callable[[str], None] = None,
  **kwargs):
-        if self.body_estimation is None:
-            self.load_model()
-        self.body_estimation.model.to(self.device)
-        self.hand_estimation.model.to(self.device)
-        self.face_estimation.model.to(self.device)
+        if OpenPose_common.body_estimation is None:
+            OpenPose_common.load_model(OpenPose_common)
+        OpenPose_common.model_to_device(OpenPose_common, self.include_hand, self.include_face)
 
         image, remove_pad = resize_image_with_pad(input_image, resolution)
 
         H, W, _ = image.shape
         poses = []
 
-        poses = self.detect_poses(image, self.include_hand, self.include_face)
+        poses = OpenPose_common.detect_poses(OpenPose_common, image, self.include_hand, self.include_face)
+
+        OpenPose_common.model_offload(OpenPose_common, self.include_hand, self.include_face)
 
         if json_pose_callback:
             json_pose_callback(encode_poses_as_json(poses, [], H, W))
@@ -213,26 +209,26 @@ class PreprocessorOpenPose(Preprocessor):
         return HWC3(remove_pad(result))
 
                                                                      #body, hand, face
-add_supported_preprocessor(PreprocessorOpenPose('openpose',           True,  False, False))
-add_supported_preprocessor(PreprocessorOpenPose('openpose_face',      True,  False, True))
-add_supported_preprocessor(PreprocessorOpenPose('openpose_face_only', False, False, True))
-add_supported_preprocessor(PreprocessorOpenPose('openpose_full',      True,  True,  True))
-add_supported_preprocessor(PreprocessorOpenPose('openpose_hand',      True,  True,  False))
+add_supported_preprocessor(PreprocessorOpenPose("openpose",           True,  False, False))
+add_supported_preprocessor(PreprocessorOpenPose("openpose_face",      True,  False, True))
+add_supported_preprocessor(PreprocessorOpenPose("openpose_face_only", False, False, True))
+add_supported_preprocessor(PreprocessorOpenPose("openpose_full",      True,  True,  True))
+add_supported_preprocessor(PreprocessorOpenPose("openpose_hand",      True,  True,  False))
 
 
 class PreprocessorDWPose(Preprocessor):
     def __init__(self, name):
         super().__init__()
         self.name = name
-        self.tags = ['OpenPose']
-        self.model_filename_filters = ['pose']
+        self.tags = ["OpenPose"]
+        self.model_filename_filters = ["pose"]
         self.slider_1 = PreprocessorParameter(visible=False)
         self.slider_2 = PreprocessorParameter(visible=False)
         self.sorting_priority = 100
 
         self.dw_pose_estimation = None
 
-        # self.device = devices.get_device_for('controlnet')
+        self.device = devices.get_device_for("controlnet")
 
         self.cache = None
         self.cacheHash = None
@@ -256,11 +252,9 @@ class PreprocessorDWPose(Preprocessor):
         self.dw_pose_estimation = Wholebody(onnx_det, onnx_pose)
 
     def detect_poses_dw(self, oriImg) -> List[HumanPoseResult]:
-        from openpose.wholebody import Wholebody
-
         with torch.no_grad():
             keypoints_info = self.dw_pose_estimation(oriImg.copy())
-            return Wholebody.format_result(keypoints_info)
+            return self.dw_pose_estimation.format_result(keypoints_info)
 
 
     def __call__(self, input_image, resolution=512, slider_1=None, slider_2=None, slider_3=None, json_pose_callback: Callable[[str], None] = None,
@@ -291,22 +285,22 @@ class PreprocessorDWPose(Preprocessor):
 
         return HWC3(remove_pad(result))
 
-add_supported_preprocessor(PreprocessorDWPose('dw_openpose_full'))
+add_supported_preprocessor(PreprocessorDWPose("dw_openpose_full"))
 
 
 class PreprocessorAnimalPose(Preprocessor):
     def __init__(self, name):
         super().__init__()
         self.name = name
-        self.tags = ['OpenPose']
-        self.model_filename_filters = ['pose']
+        self.tags = ["OpenPose"]
+        self.model_filename_filters = ["pose"]
         self.slider_1 = PreprocessorParameter(visible=False)
         self.slider_2 = PreprocessorParameter(visible=False)
         self.sorting_priority = 100
 
         self.animal_pose_estimation = None
 
-        # self.device = devices.get_device_for('controlnet')
+        self.device = devices.get_device_for("controlnet")
 
         self.cache = None
         self.cacheHash = None
@@ -355,4 +349,4 @@ class PreprocessorAnimalPose(Preprocessor):
 
         return HWC3(remove_pad(result))
 
-add_supported_preprocessor(PreprocessorAnimalPose('animal_openpose'))
+add_supported_preprocessor(PreprocessorAnimalPose("animal_openpose"))
