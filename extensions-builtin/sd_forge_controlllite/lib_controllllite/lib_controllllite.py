@@ -1,4 +1,5 @@
 import torch
+from transformers import modeling_utils
 
 from backend.misc.image_resize import adaptive_resize
 from modules import shared
@@ -88,23 +89,23 @@ def load_control_net_lllite_patch(ctrl_sd, cond_image, multiplier, start_step, e
         else:
             depth = 1
 
-        module = LLLiteModule(
-            name=module_name,
-            is_conv2d=weights["down.0.weight"].ndim == 4,
-            in_dim=weights["down.0.weight"].shape[1],
-            depth=depth,
-            cond_emb_dim=weights["conditioning1.0.weight"].shape[0] * 2,
-            mlp_dim=weights["down.0.weight"].shape[0],
-            multiplier=multiplier,
-            start_step=start_step,
-            end_step=end_step,
-            dtype=model_dtype
-        )
+        with modeling_utils.no_init_weights():
+            module = LLLiteModule(
+                name=module_name,
+                is_conv2d=weights["down.0.weight"].ndim == 4,
+                in_dim=weights["down.0.weight"].shape[1],
+                depth=depth,
+                cond_emb_dim=weights["conditioning1.0.weight"].shape[0] * 2,
+                mlp_dim=weights["down.0.weight"].shape[0],
+                multiplier=multiplier,
+                start_step=start_step,
+                end_step=end_step,
+                dtype=model_dtype
+            )
         info = module.load_state_dict(weights)
         modules[module_name] = module
         if len(modules) == 1:
             module.is_first = True
-
 
     with torch.inference_mode():
         for module in modules.values():
