@@ -4,6 +4,7 @@ from typing import List, Optional, Tuple
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from transformers import modeling_utils
 
 from backend.shared import global_variables
 
@@ -306,18 +307,20 @@ class ControlNetLLLiteDiT(nn.Module):
                     if not self._attn_atomic_match(is_self_attn, child_name, atomics):
                         continue
                     full_name = f"lllite_dit.{name}.{child_name}".replace(".", "_")
-                    modules.append(
-                        LLLiteModuleDiT(full_name, child, cond_emb_dim, mlp_dim, dropout, multiplier)
-                    )
+
+                    with modeling_utils.no_init_weights():
+                        module = LLLiteModuleDiT(full_name, child, cond_emb_dim, mlp_dim, dropout, multiplier)
+                    modules.append(module)
 
             elif want_mlp and cls == TARGET_MLP_CLASS:
                 child = getattr(module, "layer1", None)
                 if child.__class__.__name__ != "Linear":
                     continue
                 full_name = f"lllite_dit.{name}.layer1".replace(".", "_")
-                modules.append(
-                    LLLiteModuleDiT(full_name, child, cond_emb_dim, mlp_dim, dropout, multiplier)
-                )
+
+                with modeling_utils.no_init_weights():
+                    module = LLLiteModuleDiT(full_name, child, cond_emb_dim, mlp_dim, dropout, multiplier)
+                modules.append(module)
 
         return modules
 
