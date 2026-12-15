@@ -58,6 +58,10 @@ div.gradio-group, div.styler{
     gap: 0.2em 0;
 }
 
+.block.gradio-slider {
+	margin-bottom: 0.75em;
+}
+
 div.compact{
     gap: 1em;
 }
@@ -524,6 +528,8 @@ div.toprow-compact-tools{
 
 #settings{
     display: block;
+    max-height: calc(100vh - 9em);
+    overflow-y: auto;
 }
 
 #settings_toprow{
