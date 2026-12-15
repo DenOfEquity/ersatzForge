@@ -74,6 +74,7 @@ div.compact{
     min-width: fit-content;
     max-width: inherit;
     white-space: nowrap;
+	overflow-x: hidden;
 }
 
 @media (pointer:fine) {
@@ -150,9 +151,9 @@ a{
 }
 
 /* gradio 3.39 puts a lot of overflow: hidden all over the place for an unknown reason. */
-div.gradio-container, .block.gradio-textbox, div.gradio-group, div.gradio-dropdown{
-    overflow: visible !important;
-}
+/* div.gradio-container, .block.gradio-textbox, div.gradio-group, div.gradio-dropdown{ */
+    /* overflow: visible !important; */
+/* } */
 
 
 
@@ -295,12 +296,6 @@ input[type="checkbox"].input-accordion-checkbox{
     color: var(--body-text-color);
     font-weight: bold;
 }
-
-/* .generate-box, .generate-box-compact { */
-	/* position: sticky !important; */
-	/* top: 0em; */
-	/* z-index: 50; */
-/* } */
 
 #txt2img_generate, #img2img_generate, #extras_generate {
     min-height: 4.5em;
@@ -1307,13 +1302,13 @@ body.resizing .resize-handle {
     flex: 1;
     font-size: 1rem;
     overflow: clip auto !important;
-    max-height: 51vh;
+    max-height: 53vh;
 }
 
 .extra-network-pane .extra-network-cards {
     flex: 1;
-    overflow: auto  !important;
-    max-height: 51vh;
+    overflow: auto !important;
+    max-height: 53vh;
 }
 
 .extra-network-pane .extra-network-tree .tree-list {

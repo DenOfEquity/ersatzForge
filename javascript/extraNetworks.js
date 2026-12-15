@@ -728,10 +728,9 @@ function toggle_extra_networks_full() {
 
     enm = gradioApp().getElementById("extra_networks_modal");
     jbr = gradioApp().getElementById("json_builder_root");
-    cc = gradioApp().getElementById("txt2img_checkpoints_cards");
-    hc = gradioApp().getElementById("txt2img_hypernetworks_cards");
-    lc = gradioApp().getElementById("txt2img_loras_cards");
-    tc = gradioApp().getElementById("txt2img_textual_inversions_cards");
+
+    var trees = document.querySelectorAll("div.extra-network-tree");
+    var cards = document.querySelectorAll("div.extra-network-cards");
 
     if (display_extra_networks_full) {
         enm.style.top = "0%";
@@ -740,10 +739,9 @@ function toggle_extra_networks_full() {
 
         jbr.style.height = "100vh";
 
-        cc.style.maxHeight = "86vh";
-        hc.style.maxHeight = "86vh";
-        lc.style.maxHeight = "86vh";
-        tc.style.maxHeight = "86vh";
+        [...trees, ...cards].forEach(el => {
+           el.style.maxHeight = "88vh";
+        });
     }
     else {
         enm.style.top = "35%";
@@ -752,10 +750,9 @@ function toggle_extra_networks_full() {
 
         jbr.style.height = "65vh";
 
-        cc.style.maxHeight = "51vh";
-        hc.style.maxHeight = "51vh";
-        lc.style.maxHeight = "51vh";
-        tc.style.maxHeight = "51vh";
+        [...trees, ...cards].forEach(el => {
+           el.style.maxHeight = "53vh";
+        });
     }
 }
 
