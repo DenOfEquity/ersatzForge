@@ -398,7 +398,6 @@ def build_module_profile(model, gpu_memory_available):
     mem_counter = 0
     linear_save = 0
 
-
     for m in model.modules():
         if hasattr(m, "force_gpu"): # could tag modules with a priority, instead of just force - but seems low value
             # print ("module *suggested* for GPU.")
@@ -465,7 +464,10 @@ class LoadedModel:
         else:
             vram_set_state = vram_state
 
-        self.model.model_patches_to(self.device)
+        if partial == Partial.UNLOAD:
+            self.model.model_patches_to(self.model.offload_device)            
+        elif vram_set_state not in (VRAMState.DISABLED, VRAMState.NO_VRAM, VRAMState.VERY_LOW_VRAM):
+            self.model.model_patches_to(self.device)
 
         try:
             self.real_model = self.model.forge_patch_model(None)
@@ -493,7 +495,7 @@ class LoadedModel:
         elif vram_set_state == VRAMState.NO_VRAM:
             gpu_memory_available = 0
             need_cpu_swap = True
-        elif 'ControlNet' in self.model.model.__class__.__name__ and controlnet_on_cpu:
+        elif "ControlNet" in self.model.model.__class__.__name__ and controlnet_on_cpu:
             gpu_memory_available = 0
             need_cpu_swap = True
 
@@ -527,6 +529,9 @@ class LoadedModel:
             elif partial == Partial.UNLOAD: # already freed
                 total_required_memory = 0
                 need_cpu_swap = True
+            elif self.exclusive_memory == 0 and self.inclusive_memory > 0: # initial model load already loaded to torch device
+                total_required_memory = memory_for_inference + extra_memory
+                need_cpu_swap = (total_required_memory > current_free_mem)
             else:
                 total_required_memory = memory_for_inference + extra_memory + self.exclusive_memory + self.inclusive_memory
 
@@ -636,6 +641,7 @@ def free_memory(memory_required, device, keep_loaded=[]):
         keep_loaded_names = "None"
     else:
         keep_loaded_names = ", ".join([x.model.model.__class__.__name__ for x in keep_loaded])
+
     unloaded_model = False
     offload_everything = memory_required == 1e30 or ALWAYS_VRAM_OFFLOAD or vram_state == VRAMState.NO_VRAM
     if offload_everything:
@@ -647,6 +653,8 @@ def free_memory(memory_required, device, keep_loaded=[]):
                 current_loaded_models.pop(i).model_unload()
                 unloaded_model = True
             i -= 1
+    elif all(clm in keep_loaded or clm.device != device for clm in current_loaded_models):
+        return
     elif free_memory < memory_required:
         print(f"{cc.INFO2}[Keep loaded: {cc.LOAD}{keep_loaded_names}]{cc.RESET} Trying to free {memory_required / (1024 * 1024):.2f} MB for {device} ... ", end="")
         i = len(current_loaded_models) - 1
@@ -743,31 +751,30 @@ def load_models_gpu(models, memory_required=0, hard_memory_preservation=0):
     i = len(current_loaded_models) - 1
     while i >= 0:
         m = current_loaded_models[i]
-        if m.device != torch.device("cpu"):
-            if m.model.model.__class__.__name__ in allowed_partial_models:
-                available_memory = get_free_memory(m.device)
+        if m.device != torch.device("cpu") and m.model.model.__class__.__name__ in allowed_partial_models and m not in models_already_loaded:
+            available_memory = get_free_memory(m.device)
+            inclusive_memory = module_size(m.model.model, include_device=m.device)[0]
+            if inclusive_memory > 0 and available_memory < total_memory_needed:
+                print(f"{cc.INFO}[Memory Management] {cc.INFO2}[(partial)] {cc.LOAD}{m.model.model.__class__.__name__}{cc.RESET}", end="")
+                m.model_load(total_memory_needed, current_loaded_models, partial=Partial.UNLOAD)
+                just_unloaded_models.append(m)
                 inclusive_memory = module_size(m.model.model, include_device=m.device)[0]
-                if inclusive_memory > 0 and available_memory < total_memory_needed:
-                    print(f"{cc.INFO}[Memory Management] {cc.INFO2}[UNLOAD (partial)] {cc.LOAD}{m.model.model.__class__.__name__}{cc.RESET}", end="")
-                    m.model_load(total_memory_needed, current_loaded_models, partial=Partial.UNLOAD)
-                    just_unloaded_models.append(m)
-                    inclusive_memory = module_size(m.model.model, include_device=m.device)[0]
-                    if inclusive_memory == 0:
-                        print(f" {cc.INFO2}(full unload){cc.RESET}, ", end="")
-                        current_loaded_models.pop(i).model_unload()
-                    else:
-                        print(", ", end="")
-                    soft_empty_cache() # automatic memory management only works if you do it manually
+                if inclusive_memory == 0:
+                    print(f" {cc.INFO2}(full unload){cc.RESET}, ", end="")
+                    current_loaded_models.pop(i).model_unload()
+                else:
+                    print(", ", end="")
+                soft_empty_cache() # automatic memory management only works if you do it manually
         i -= 1
 
     ## potential partial load/reload
-    if vram_state not in [VRAMState.DISABLED, VRAMState.NO_VRAM, VRAMState.VERY_LOW_VRAM]:
+    if vram_state not in (VRAMState.DISABLED, VRAMState.NO_VRAM, VRAMState.VERY_LOW_VRAM):
         for m in models_already_loaded:
             if m.device != torch.device("cpu") and m.model.model.__class__.__name__ in allowed_partial_models and m not in just_unloaded_models:
                 available_memory = get_free_memory(m.device)
                 exclusive_memory = module_size(m.model.model, exclude_device=m.device)[0]
                 if exclusive_memory > 0 and available_memory > total_memory_needed:
-                    print(f"{cc.INFO}[Memory Management] {cc.INFO2}[LOAD (partial)] {cc.LOAD}{m.model.model.__class__.__name__}{cc.RESET}, ", end="")
+                    print(f"{cc.INFO}[Memory Management] {cc.INFO2}[(partial)] {cc.LOAD}{m.model.model.__class__.__name__}{cc.RESET}, ", end="")
                     m.model_load(memory_for_inference, models_already_loaded, partial=Partial.LOAD)
 
     ## load new, will fully unload other models if necessary

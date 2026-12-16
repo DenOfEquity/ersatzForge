@@ -66,15 +66,19 @@ class KModel(torch.nn.Module):
             case "IntegratedFluxTransformer2DModel":
                 scaler = 2.3 / (((input_shape[2] / 128) * (input_shape[3] / 128)) ** 0.75)
             case "ERNIEImageModel":
-                scaler = 0.95 / (((input_shape[2] / 128) * (input_shape[3] / 128)) ** 0.55)
+                scaler = 1.0 / (((input_shape[2] / 128) * (input_shape[3] / 128)) ** 0.55)
             case "MiniTrainDIT":
                 scaler = 1.6 / (((input_shape[2] / 128) * (input_shape[3] / 128)) ** 0.75)
             case "IntegratedUNet2DConditionModel": # under estimates for sd1.5, but that seems a fair tradeoff
                 scaler = 5.8 / (((input_shape[2] / 128) * (input_shape[3] / 128)) ** 0.6)
                 if input_shape[1] == 32: # mugen SDXL
                     scaler /= 4 # retest
-            case "SingleStreamDiT":
-                scaler = 2.95 / (((input_shape[2] / 128) * (input_shape[3] / 128)) ** 0.6)
+            case "SingleStreamDiT": # test with smaller sizes
+                scaler = 2.2 / (((input_shape[2] / 128) * (input_shape[3] / 128)) ** 0.75)
+            case "QwenImage21Transformer2DModel": # to be calculated
+                scaler = 1.75
+            case "MossImageDiT":
+                scaler = 0.85
             case _:
                 scaler = 1.65
 
