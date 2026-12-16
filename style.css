@@ -52,17 +52,22 @@ div.form{
 div.gradio-group, div.styler{
     border-width: 0 !important;
     background: none;
+    --layout-gap: 4px 8px !important;
 }
-.gap.compact{
+
+.gap.compact {
     padding: 0;
     gap: 0.2em 0;
 }
 
 .block.gradio-slider {
-	margin-bottom: 0.75em;
+    margin-bottom: 0.25em;
+}
+.block.gradio-dropdown {
+    margin-bottom: 0.5em;
 }
 
-div.compact{
+div.compact {
     gap: 1em;
 }
 
@@ -206,7 +211,7 @@ button.custom-button{
 div.block.gradio-accordion {
     border: 1px solid var(--block-border-color) !important;
     border-radius: 8px !important;
-    margin: 2px 0;
+    margin: 4px 0;
     padding: 8px 8px;
 }
 
