@@ -35,6 +35,7 @@ class Partial(Enum):
     DISABLED = 0
     LOAD = 1
     UNLOAD = 2
+    UNLOAD_KEEP_PATCHES = 3
 
 
 # Determine VRAM State
@@ -526,7 +527,7 @@ class LoadedModel:
             elif partial == Partial.LOAD:
                 total_required_memory = memory_for_inference + extra_memory + self.exclusive_memory
                 need_cpu_swap = True
-            elif partial == Partial.UNLOAD: # already freed
+            elif partial in (Partial.UNLOAD, Partial.UNLOAD_KEEP_PATCHES): # already freed
                 total_required_memory = 0
                 need_cpu_swap = True
             elif self.exclusive_memory == 0 and self.inclusive_memory > 0: # initial model load already loaded to torch device
@@ -751,19 +752,18 @@ def load_models_gpu(models, memory_required=0, hard_memory_preservation=0):
     i = len(current_loaded_models) - 1
     while i >= 0:
         m = current_loaded_models[i]
-        if m.device != torch.device("cpu") and m.model.model.__class__.__name__ in allowed_partial_models and m not in models_already_loaded:
+        if m.device != torch.device("cpu") and m.model.model.__class__.__name__ in allowed_partial_models:
             available_memory = get_free_memory(m.device)
             inclusive_memory = module_size(m.model.model, include_device=m.device)[0]
             if inclusive_memory > 0 and available_memory < total_memory_needed:
-                print(f"{cc.INFO}[Memory Management] {cc.INFO2}[(partial)] {cc.LOAD}{m.model.model.__class__.__name__}{cc.RESET}", end="")
-                m.model_load(total_memory_needed, current_loaded_models, partial=Partial.UNLOAD)
+                print(f"{cc.INFO}[Memory Management] {cc.INFO2}[(partial)] {cc.LOAD}{m.model.model.__class__.__name__}{cc.RESET}, ", end="")
+                partial_method = Partial.UNLOAD if m not in models_already_loaded else Partial.UNLOAD_KEEP_PATCHES
+                m.model_load(total_memory_needed, current_loaded_models, partial=partial_method)
                 just_unloaded_models.append(m)
                 inclusive_memory = module_size(m.model.model, include_device=m.device)[0]
                 if inclusive_memory == 0:
-                    print(f" {cc.INFO2}(full unload){cc.RESET}, ", end="")
+                    print(f"{cc.INFO2}(full unload){cc.RESET}, ", end="")
                     current_loaded_models.pop(i).model_unload()
-                else:
-                    print(", ", end="")
                 soft_empty_cache() # automatic memory management only works if you do it manually
         i -= 1
 
