@@ -37,42 +37,40 @@ def rope_table(h: int, w: int, text_len: int, rh: int, rw: int, head_dim: int, b
     return torch.cat((phase.sin(), phase.cos()), -2).flatten(-2)
 
 
-def attention(q, k, v, rope, heads, split=None):
-    """q, k, v (B, L, H*D) -> (B, L, H*D), RoPE on q and k, every token attending to every other."""
-    shape = (*q.shape[:2], heads, q.shape[-1] // heads)
+@torch.jit.script
+def apply_rope_fused(x: torch.Tensor, sin: torch.Tensor, cos: torch.Tensor, out_dtype: torch.dtype) -> torch.Tensor:
+    x1, x2 = x.chunk(2, dim=-1)
 
-    sin, cos = rope.chunk(2, -1)
+    # Compute rotated halves out-of-place so TorchScript can fuse into 1 kernel
+    out1 = (x1 * cos) - (x2 * sin)
+    out2 = (x2 * cos) + (x1 * sin)
 
-    q = q.reshape(shape)
-    half = q.shape[-1] // 2
-    _a = q[..., :half].clone()
-    q[..., :half].mul_(cos)
-    q[..., :half].addcmul_(q[..., half:], -sin)
-    q[..., half:].mul_(cos)
-    q[..., half:].addcmul_(_a, sin)
+    # Concatenate and cast to target dtype inside the same fused graph
+    return torch.cat((out1, out2), dim=-1).to(out_dtype)
 
-    k = k.reshape(shape)
-    _a = k[..., :half].clone()
-    k[..., :half].mul_(cos)
-    k[..., :half].addcmul_(k[..., half:], -sin)
-    k[..., half:].mul_(cos)
-    k[..., half:].addcmul_(_a, sin)
-    del _a
+def attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, rope: torch.Tensor, split=None) -> torch.Tensor:
+    B, L, H, D = q.shape
 
-    v = v.reshape(shape)
+    v = v.view(B, L, H, D)
+
+    sin, cos = rope.chunk(2, dim=-1)
+
+    # Fused RoPE + dtype cast
+    q = apply_rope_fused(q, sin, cos, v.dtype)
+    k = apply_rope_fused(k, sin, cos, v.dtype)
 
     if split:
         out = torch.empty_like(q)
-        out[:, :split] = torch.nn.functional.scaled_dot_product_attention(q[:, :split].transpose(1, 2).to(v.dtype), k.transpose(1, 2).to(v.dtype), v.transpose(1, 2)).transpose(1, 2)
-        out[:, split:] = torch.nn.functional.scaled_dot_product_attention(q[:, split:].transpose(1, 2).to(v.dtype), k[:, split:].transpose(1, 2).to(v.dtype), v[:, split:].transpose(1, 2)).transpose(1, 2)
-        return out.flatten(2)
+        out[:, :split] = torch.nn.functional.scaled_dot_product_attention(q[:, :split].transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2))
+        out[:, split:] = torch.nn.functional.scaled_dot_product_attention(q[:, split:].transpose(1, 2), k[:, split:].transpose(1, 2), v[:, split:].transpose(1, 2))
+    else:
+        out = torch.nn.functional.scaled_dot_product_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2))
+    return out.transpose(1, 2).reshape(B, L, H*D)
 
-    return torch.nn.functional.scaled_dot_product_attention(q.transpose(1, 2).to(v.dtype), k.transpose(1, 2).to(v.dtype), v.transpose(1, 2)).transpose(1, 2).flatten(2)
-    #return attention_function(q.to(v.dtype), k.to(v.dtype), v, q.shape[1], skip_reshape=True)
 
-
-def situ(hidden, gate):
-    return (4.0 * torch.tanh(gate / 4.0) * torch.sigmoid(gate)) * (25.0 * torch.tanh(hidden / 25.0))
+@torch.jit.script
+def situ(hidden: torch.Tensor, gate: torch.Tensor) -> torch.Tensor:
+    return (100.0 * torch.sigmoid(gate)) * torch.tanh(gate * 0.25) * torch.tanh(hidden * 0.04)
 
 
 class TextBlock(nn.Module):
@@ -94,10 +92,10 @@ class TextBlock(nn.Module):
     def forward(self, x, rope):
         q, k, v = self.qkv(self.norm1(x)).chunk(3, -1)
         
-        q = self.q_norm(q.unflatten(-1, (self.heads, -1))).flatten(2)
-        k = self.k_norm(k.unflatten(-1, (self.heads, -1))).flatten(2)
+        q = self.q_norm(q.unflatten(-1, (self.heads, -1)))
+        k = self.k_norm(k.unflatten(-1, (self.heads, -1)))
         
-        x.add_(self.proj(attention(q, k, v, rope, self.heads)))
+        x.add_(self.proj(attention(q, k, v, rope)))
         del q, k, v
 
         y = self.norm2(x)
@@ -155,8 +153,8 @@ class Block(nn.Module):
             k = self.proj["k"](y)
             v = self.proj["v"](y)
 
-        q = self.q_norm(q.unflatten(-1, (self.heads, -1))).flatten(2)
-        k = self.k_norm(k.unflatten(-1, (self.heads, -1))).flatten(2)
+        q = self.q_norm(q.unflatten(-1, (self.heads, -1)))
+        k = self.k_norm(k.unflatten(-1, (self.heads, -1)))
 
         if negpip is not None:
             txtlen = len(negpip)
@@ -165,7 +163,7 @@ class Block(nn.Module):
             else:
                 v[:, -txtlen:, :] *= negpip[:, None]
 
-        out = self.proj["o"](attention(q, k, v, rope, self.heads, modp))
+        out = self.proj["o"](attention(q, k, v, rope, modp))
         del q, k, v
 
         if mod0 is not None:
