@@ -139,18 +139,18 @@ vae_conversion_map = (
     ('up.2.upsample.',          'up_blocks.1.upsamplers.0.'),
     ('up.1.upsample.',          'up_blocks.2.upsamplers.0.'),
 
-    ('decoder.up.3.block.0.',   'decoder.up_blocks.0.resnets.0.'),
-    ('decoder.up.3.block.1.',   'decoder.up_blocks.0.resnets.1.'),
-    ('decoder.up.3.block.2.',   'decoder.up_blocks.0.resnets.2.'),
-    ('decoder.up.2.block.0.',   'decoder.up_blocks.1.resnets.0.'),
-    ('decoder.up.2.block.1.',   'decoder.up_blocks.1.resnets.1.'),
-    ('decoder.up.2.block.2.',   'decoder.up_blocks.1.resnets.2.'),
-    ('decoder.up.1.block.0.',   'decoder.up_blocks.2.resnets.0.'),
-    ('decoder.up.1.block.1.',   'decoder.up_blocks.2.resnets.1.'),
-    ('decoder.up.1.block.2.',   'decoder.up_blocks.2.resnets.2.'),
-    ('decoder.up.0.block.0.',   'decoder.up_blocks.3.resnets.0.'),
-    ('decoder.up.0.block.1.',   'decoder.up_blocks.3.resnets.1.'),
-    ('decoder.up.0.block.2.',   'decoder.up_blocks.3.resnets.2.'),
+    ('decoder.up.3.block.',   'decoder.up_blocks.0.resnets.'),
+    ('decoder.up.3.block.',   'decoder.up_blocks.0.resnets.'),
+    ('decoder.up.3.block.',   'decoder.up_blocks.0.resnets.'),
+    ('decoder.up.2.block.',   'decoder.up_blocks.1.resnets.'),
+    ('decoder.up.2.block.',   'decoder.up_blocks.1.resnets.'),
+    ('decoder.up.2.block.',   'decoder.up_blocks.1.resnets.'),
+    ('decoder.up.1.block.',   'decoder.up_blocks.2.resnets.'),
+    ('decoder.up.1.block.',   'decoder.up_blocks.2.resnets.'),
+    ('decoder.up.1.block.',   'decoder.up_blocks.2.resnets.'),
+    ('decoder.up.0.block.',   'decoder.up_blocks.3.resnets.'),
+    ('decoder.up.0.block.',   'decoder.up_blocks.3.resnets.'),
+    ('decoder.up.0.block.',   'decoder.up_blocks.3.resnets.'),
 )
 
 vae_conversion_map_attn = (
@@ -172,13 +172,13 @@ def convert_vae_state_dict(vae_state_dict):
 
     for k, v in mapping.items():
         for sd_part, hf_part in vae_conversion_map:
-            v = v.replace(hf_part, sd_part)
+            v = v.replace(hf_part, sd_part, 1)
         mapping[k] = v
 
     for k, v in mapping.items():
         if "attentions" in k:
             for sd_part, hf_part in vae_conversion_map_attn:
-                v = v.replace(hf_part, sd_part)
+                v = v.replace(hf_part, sd_part, 1)
             mapping[k] = v
 
     new_state_dict = {v: vae_state_dict[k] for k, v in mapping.items()}
