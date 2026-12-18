@@ -71,14 +71,14 @@ function extract_image_from_gallery(gallery) {
 window.args_to_array = Array.from; // Compatibility with e.g. extensions that may expect this to be around
 
 function switch_to_txt2img() {
-    gradioApp().querySelector("#tabs").querySelectorAll("button")[0].click();
+    gradioApp().getElementById("tab_txt2img-button").click();
 
     return Array.from(arguments);
 }
 
 function switch_to_img2img_tab(no) {
     if (no >= 3) no -= 3; // back-compatibility
-    gradioApp().querySelector("#tabs").querySelectorAll("button")[1].click();
+    gradioApp().getElementById("tab_img2img-button").click();
     gradioApp().getElementById("mode_img2img").querySelectorAll("button")[no].click();
 }
 function switch_to_img2img() {
@@ -102,7 +102,7 @@ function switch_to_inpaint_sketch() {
 }
 
 function switch_to_extras() {
-    gradioApp().querySelector("#tabs").querySelectorAll("button")[3].click();
+    gradioApp().getElementById("tab_extras-button").click();
 
     return Array.from(arguments);
 }
