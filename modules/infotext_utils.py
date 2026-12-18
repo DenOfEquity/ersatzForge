@@ -177,27 +177,32 @@ def connect_paste_params_buttons():
                 inputs=[binding.source_image_component],
                 outputs=[destination_image_component, destination_width_component, destination_height_component] if need_send_dimensions else [destination_image_component],
                 show_progress="hidden",
+            ).then(
+                fn=None,
+                js=f"switch_to_{binding.tabname}",
+                inputs=None,
+                outputs=None,
+                show_progress="hidden",
             )
 
         if binding.source_text_component is not None and fields is not None:
             connect_paste(binding.paste_button, fields, binding.source_text_component, override_settings_component, binding.tabname)
 
         if binding.source_tabname is not None and fields is not None:
+            jsfunc = switch_to_extras if binding.tabname == "extras" else f"switch_to_{binding.tabname}_with_token_count"
             paste_field_names = ['Prompt', 'Negative prompt', 'Steps', 'Face restoration'] + (["Seed"] if shared.opts.send_seed else []) + binding.paste_field_names
             binding.paste_button.click(
                 fn=lambda *x: x,
                 inputs=[field for field, name in paste_fields[binding.source_tabname]["fields"] if name in paste_field_names],
                 outputs=[field for field, name in fields if name in paste_field_names],
                 show_progress="hidden",
+            ).then(
+                fn=None,
+                js=jsfunc,
+                inputs=None,
+                outputs=None,
+                show_progress="hidden",
             )
-
-        binding.paste_button.click(
-            fn=None,
-            js=f"switch_to_{binding.tabname}",
-            inputs=None,
-            outputs=None,
-            show_progress="hidden",
-        )
 
 
 def send_image_and_dimensions(x):
@@ -671,5 +676,11 @@ def connect_paste(button, paste_fields, input_comp, override_settings_component,
         fn=paste_func,
         inputs=[input_comp],
         outputs=[x[0] for x in paste_fields],
+        show_progress="hidden",
+    ).then(
+        fn=None,
+        js=f"switch_to_{tabname}_with_token_count",
+        inputs=None,
+        outputs=None,
         show_progress="hidden",
     )
