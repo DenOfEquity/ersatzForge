@@ -85,3 +85,18 @@ onUiLoaded(function() {
         setupTokenCounting("img2img_neg_prompt", "img2img_negative_token_counter", "img2img_negative_token_button");
     }
 });
+
+function switch_to_txt2img_with_token_count () {
+    if (!opts.disable_token_counters) {
+        gradioApp().getElementById("txt2img_token_button").click();
+        gradioApp().getElementById("txt2img_negative_token_button").click();
+    }
+    gradioApp().getElementById("tab_txt2img-button").click();
+}
+function switch_to_img2img_with_token_count () {
+    if (!opts.disable_token_counters) {
+        gradioApp().getElementById("img2img_token_button").click();
+        gradioApp().getElementById("img2img_negative_token_button").click();
+    }
+    gradioApp().getElementById("tab_img2img-button").click();
+}
