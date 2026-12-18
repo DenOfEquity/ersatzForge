@@ -87,6 +87,10 @@ def load_huggingface_component(guess, component_name, lib_name, cls_name, repo_p
                 config["in_channels"] = 4
                 config["out_channels"] = 4
 
+            # check for MOSSFET extra resnets
+            if "decoder.up.3.block.22.conv1.bias" in state_dict: # note converted key names, reversed block order
+                config["mossfet_extra_resnets"] = [2, 6, 10, 20]
+
             with modeling_utils.no_init_weights():
                 with using_forge_operations(device=memory_management.cpu, computation_dtype=memory_management.vae_dtype(), dtype=memory_management.vae_dtype()):
                     model = AutoencoderKLFlux2.from_config(config)
@@ -943,6 +947,9 @@ def replace_state_dict(sd, asd, guess):
                         layer = int(k.split(".")[2])
                         if layer > 27:
                             asd.pop(k)
+                    elif k == "model.norm.weight":
+                        asd.pop(k)
+
 
             for k, v in asd.items():
                 if k.startswith("model.visual."):
