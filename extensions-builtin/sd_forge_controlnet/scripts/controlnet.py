@@ -169,41 +169,57 @@ class ControlNetForForgeOfficial(scripts.Script):
         resize_mode = external_code.resize_mode_from_value(unit.resize_mode)
 
         if unit.input_mode == external_code.InputMode.MERGE:
+            batch_image_count = len(unit.batch_input_gallery)
+            batch_mask_count = len(unit.batch_mask_gallery) if unit.batch_mask_gallery is not None else 0
+
             for idx, item in enumerate(unit.batch_input_gallery):
                 img_path = item[0]
-                logger.info(f'Try to read image: {img_path}')
+                logger.info(f"Try to read image: {img_path}")
                 img = numpy.ascontiguousarray(cv2.imread(img_path)[:, :, ::-1]).copy()
-                mask = None
-                if unit.batch_mask_gallery is not None and len(unit.batch_mask_gallery) > 0:
-                    if len(unit.batch_mask_gallery) >= len(unit.batch_input_gallery):
-                        mask_path = unit.batch_mask_gallery[idx]['name']
+
+                if batch_mask_count > 0:
+                    if batch_mask_count >= batch_image_count:
+                        mask_path = unit.batch_mask_gallery[idx]["name"]
                     else:
-                        mask_path = unit.batch_mask_gallery[0]['name']
+                        mask_path = unit.batch_mask_gallery[0]["name"]
                     mask = numpy.ascontiguousarray(cv2.imread(mask_path)[:, :, ::-1]).copy()
+                else:
+                    mask = None
+
                 if img is not None:
                     image_list.append([img, mask])
         elif unit.input_mode == external_code.InputMode.BATCH:
             image_list = []
-            image_extensions = ['.jpg', '.jpeg', '.png', '.bmp']
-            batch_image_files = shared.listfiles(unit.batch_image_dir)
-            for batch_modifier in getattr(unit, 'batch_modifiers', []):
-                batch_image_files = batch_modifier(batch_image_files, p)
+            image_extensions = (".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".webp")
+            batch_image_files = shared.listfiles(unit.batch_image_dir, extensions=image_extensions)
+            batch_image_count = len(batch_image_files)
+
+            if unit.batch_mask_dir:
+                batch_mask_files = shared.listfiles(unit.batch_mask_dir, extensions=image_extensions)
+                batch_mask_count = len(batch_mask_files)
+            else:
+                batch_mask_count = 0
+
+            # for batch_modifier in getattr(unit, "batch_modifiers", []): # what this? not used anywhere
+                # batch_image_files = batch_modifier(batch_image_files, p)
+
             for idx, filename in enumerate(batch_image_files):
-                if any(filename.lower().endswith(ext) for ext in image_extensions):
-                    img_path = os.path.join(unit.batch_image_dir, filename)
-                    logger.info(f'Try to read image: {img_path}')
-                    img = numpy.ascontiguousarray(cv2.imread(img_path)[:, :, ::-1]).copy()
+                img_path = os.path.join(unit.batch_image_dir, filename)
+                logger.info(f"Try to read image: {img_path}")
+                img = numpy.ascontiguousarray(cv2.imread(img_path)[:, :, ::-1]).copy()
+
+                if batch_mask_count > 0:
+                    if batch_mask_count >= batch_image_count:
+                        mask_path = batch_mask_files[idx]
+                    else:
+                        mask_path = batch_mask_files[0]
+                    mask_path = os.path.join(unit.batch_mask_dir, mask_path)
+                    mask = numpy.ascontiguousarray(cv2.imread(mask_path)[:, :, ::-1]).copy()
+                else:
                     mask = None
-                    if unit.batch_mask_dir:
-                        batch_mask_files = shared.listfiles(unit.batch_mask_dir)
-                        if len(batch_mask_files) >= len(batch_image_files):
-                            mask_path = batch_mask_files[idx]
-                        else:
-                            mask_path = batch_mask_files[0]
-                        mask_path = os.path.join(unit.batch_mask_dir, mask_path)
-                        mask = numpy.ascontiguousarray(cv2.imread(mask_path)[:, :, ::-1]).copy()
-                    if img is not None:
-                        image_list.append([img, mask])
+
+                if img is not None:
+                    image_list.append([img, mask])
         else:
             a1111_i2i_image = getattr(p, "init_images", [None])[0]
             a1111_i2i_mask = getattr(p, "image_mask", None)
