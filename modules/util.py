@@ -9,8 +9,11 @@ def natural_sort_key(s, regex=re.compile('([0-9]+)')):
     return [int(text) if text.isdigit() else text.lower() for text in regex.split(s)]
 
 
-def listfiles(dirname):
-    filenames = [entry.path for entry in os.scandir(dirname) if entry.is_file() and not entry.name.startswith(".")]
+def listfiles(dirname, extensions=None):
+    if extensions:
+        filenames = [entry.path for entry in os.scandir(dirname) if entry.is_file() and not entry.name.startswith(".") and entry.name.endswith(extensions)]
+    else:
+        filenames = [entry.path for entry in os.scandir(dirname) if entry.is_file() and not entry.name.startswith(".")]
     return sorted(filenames, key=natural_sort_key)
 
 
