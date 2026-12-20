@@ -756,7 +756,7 @@ def create_ui():
 
     with gr.Blocks(analytics_enabled=False) as pnginfo_interface:
         with gr.Row(equal_height=False):
-            image = gr.Image(elem_id="pnginfo_image", label="Source", source="upload", interactive=True, type="pil", height="50vh")
+            image = gr.Image(elem_id="pnginfo_image", label="Source", sources=["upload", "clipboard"], type="pil", height="50vh")
 
             with gr.Column(variant="panel"):
                 generation_info = gr.Textbox(visible=False, elem_id="pnginfo_generation_info", interactive=False)
