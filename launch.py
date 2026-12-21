@@ -51,6 +51,10 @@ def main():
                     if target.exists():
                         if target.stat().st_mtime != patch_file.stat().st_mtime: # basic filetime modified check
                             print(f"[GradioFix] Patching venv Gradio {rel}")
+                            backup_name = f"{target.stem}{target.suffix}_original"
+                            backup = target.with_name(backup_name)
+                            if not backup.exists():
+                                shutil.copy2(target, target.with_name(backup_name))
                             shutil.copy2(patch_file, target)
                     else:
                         print(f"[GradioFix] Not found {rel}")
