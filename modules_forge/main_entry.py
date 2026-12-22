@@ -147,12 +147,12 @@ def make_checkpoint_manager_ui():
         choices=module_display
     )
 
-    def gr_refresh_models():    # updates HiRes fix checkpoint/modules lists and Refiner checkpoint list too
+    def gr_refresh_models(selection, hr_selection):    # updates HiRes fix checkpoint/modules lists and Refiner checkpoint list too
         global ckpt_list, module_display
         refresh_ckpt()
         refresh_vaete()
 
-        return gr.update(choices=ckpt_list), gr.update(choices=module_display), gr.update(choices=["Use same checkpoint"] + ckpt_list), gr.update(choices=["Use same choices"] + module_display), gr.update(choices=["", "[STOP]"] + ckpt_list), gr.update(choices=[""] + ckpt_list)
+        return gr.update(choices=ckpt_list), gr.update(choices=module_display, value=selection), gr.update(choices=["Use same checkpoint"] + ckpt_list), gr.update(choices=["Use same choices"] + module_display, value=hr_selection), gr.update(choices=["", "[STOP]"] + ckpt_list), gr.update(choices=[""] + ckpt_list)
 
     ui_txt2img_hr_checkpoint = get_a1111_ui_component("txt2img", "HiRes checkpoint")
     ui_txt2img_hr_vae = get_a1111_ui_component("txt2img", "HiRes additional modules")
@@ -162,7 +162,7 @@ def make_checkpoint_manager_ui():
     refresh_button = ui_common.ToolButton(value=ui_common.refresh_symbol, elem_id="forge_refresh_checkpoint", tooltip="Refresh")
     refresh_button.click(
         fn=gr_refresh_models,
-        inputs=None,
+        inputs=[ui_vae, ui_txt2img_hr_vae],
         outputs=[ui_checkpoint, ui_vae, ui_txt2img_hr_checkpoint, ui_txt2img_hr_vae, ui_txt2img_refiner_checkpoint, ui_img2img_refiner_checkpoint],
         show_progress="hidden",
     )
