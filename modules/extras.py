@@ -234,10 +234,10 @@ def run_modelmerger(id_task, model_names, interp_method, multiplier, save_u, sav
                 continue
 
             a = theta_1[key]
-            if ("net." + _key in theta_2):
+            if "net." + _key in theta_2:
                 b = theta_2.pop("net." + _key)
                 theta_1[key] = theta_func1(a, b)
-            elif ("model.diffusion_model." + _key in theta_2):
+            elif "model.diffusion_model." + _key in theta_2:
                 b = theta_2.pop("model.diffusion_model." + _key)
                 theta_1[key] = theta_func1(a, b)
             else: # this is a difference calculation, so no match = 0 difference
@@ -294,13 +294,15 @@ def run_modelmerger(id_task, model_names, interp_method, multiplier, save_u, sav
 
         if interp_method == "SmoothBlend":
             if anima:
-                total_layers_anima = 28
+                total_layers_anima = 28  # todo? expanded
 
                 for key in theta_0.keys():
                     if key.startswith("net."):
                         _key = key[4:]
                     elif key.startswith("model.diffusion_model."):
                         _key = key[22:]
+                    elif key.startswith("blocks."):
+                        _key = key
                     else:
                         continue
 
@@ -310,10 +312,12 @@ def run_modelmerger(id_task, model_names, interp_method, multiplier, save_u, sav
                         this_layer = 0 #13
 
                     a = theta_0[key]
-                    if ("net." + _key in theta_1):
+                    if "net." + _key in theta_1:
                         b = theta_1.pop("net." + _key)
-                    elif ("model.diffusion_model." + _key in theta_1):
+                    elif "model.diffusion_model." + _key in theta_1:
                         b = theta_1.pop("model.diffusion_model." + _key)
+                    elif _key in theta_1:
+                        b = theta_1.pop(_key)
                     else:
                         continue
 
@@ -363,14 +367,18 @@ def run_modelmerger(id_task, model_names, interp_method, multiplier, save_u, sav
                         _key = key[4:]
                     elif key.startswith("model.diffusion_model."):
                         _key = key[22:]
+                    elif key.startswith("blocks."):
+                        _key = key
                     else:
                         continue
 
                     a = theta_0[key]
-                    if ("net." + _key in theta_1):
+                    if "net." + _key in theta_1:
                         b = theta_1.pop("net." + _key)
-                    elif ("model.diffusion_model." + _key in theta_1):
+                    elif "model.diffusion_model." + _key in theta_1:
                         b = theta_1.pop("model.diffusion_model." + _key)
+                    elif _key in theta_1:
+                        b = theta_1.pop(_key)
                     else:
                         continue
 
