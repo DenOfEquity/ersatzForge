@@ -156,21 +156,6 @@ class Gemma2_2B_Config:
     sliding_attention = None
 
 
-class RMSNorm(nn.Module):
-    def __init__(self, dim: int, eps: float, add=False):
-        super().__init__()
-        self.weight = nn.Parameter(torch.empty(dim))
-        self.eps = eps
-        self.add = add
-
-    def forward(self, x: torch.Tensor):
-        w = self.weight
-        if self.add:
-            w = w + 1.0
-
-        return nn.functional.rms_norm(x, w.shape, weight=cast_to_device(w, device=x.device, dtype=x.dtype), eps=self.eps)
-
-
 def rotate_half(x):
     """Rotates half the hidden dims of the input."""
     x1 = x[..., : x.shape[-1] // 2]
@@ -251,9 +236,9 @@ class Attention(nn.Module):
         self.k_norm = None
 
         if config.q_norm == "gemma3":
-            self.q_norm = RMSNorm(self.head_dim, eps=config.rms_norm_eps, add=config.rms_norm_add)
+            self.q_norm = nn.RMSNorm(self.head_dim, eps=config.rms_norm_eps, add=config.rms_norm_add)
         if config.k_norm == "gemma3":
-            self.k_norm = RMSNorm(self.head_dim, eps=config.rms_norm_eps, add=config.rms_norm_add)
+            self.k_norm = nn.RMSNorm(self.head_dim, eps=config.rms_norm_eps, add=config.rms_norm_add)
 
     def forward(
         self,
@@ -281,6 +266,9 @@ class Attention(nn.Module):
         xk = xk.repeat_interleave(self.num_heads // self.num_kv_heads, dim=1)
         xv = xv.repeat_interleave(self.num_heads // self.num_kv_heads, dim=1)
 
+        # if attention_mask is not None:
+            # attention_mask = attention_mask.to(xq)
+
         output = optimized_attention(xq, xk, xv, self.num_heads, mask=attention_mask, skip_reshape=True)
         return self.o_proj(output)
 
@@ -305,8 +293,8 @@ class TransformerBlock(nn.Module):
         super().__init__()
         self.self_attn = Attention(config)
         self.mlp = MLP(config)
-        self.input_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
-        self.post_attention_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+        self.input_layernorm = nn.RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
+        self.post_attention_layernorm = nn.RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
 
     def forward(
         self,
@@ -340,10 +328,10 @@ class TransformerBlockGemma2(nn.Module):
         super().__init__()
         self.self_attn = Attention(config)
         self.mlp = MLP(config)
-        self.input_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
-        self.post_attention_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
-        self.pre_feedforward_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
-        self.post_feedforward_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
+        self.input_layernorm = nn.RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
+        self.post_attention_layernorm = nn.RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
+        self.pre_feedforward_layernorm = nn.RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
+        self.post_feedforward_layernorm = nn.RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
         if config.sliding_attention is not None:
             self.sliding_attention = config.sliding_attention[index % len(config.sliding_attention)]
         else:
@@ -404,7 +392,7 @@ class Llama2_(nn.Module):
 
         self.layers = nn.ModuleList([transformer(config, index=i) for i in range(config.num_hidden_layers)])
         if config.final_norm:
-            self.norm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
+            self.norm = nn.RMSNorm(config.hidden_size, eps=config.rms_norm_eps, add=config.rms_norm_add)
         else:
             self.norm = None
 
@@ -535,8 +523,10 @@ class Qwen3_4B(BaseLlama, torch.nn.Module):
 
         if "layers_hack" in config_dict: # for Klein4B
             config.num_hidden_layers = config_dict["layers_hack"]
+            config.final_norm = False
         else:
             config.num_hidden_layers = 36
+            config.final_norm = True
         self.num_layers = config.num_hidden_layers
         self.model = Llama2_(config)
 
@@ -567,8 +557,10 @@ class Qwen3_8B(BaseLlama, torch.nn.Module):
 
         if "layers_hack" in config_dict: # for Klein9B
             config.num_hidden_layers = config_dict["layers_hack"]
+            config.final_norm = False
         else:
             config.num_hidden_layers = 36
+            config.final_norm = True
         self.num_layers = config.num_hidden_layers
         self.model = Llama2_(config)
 
