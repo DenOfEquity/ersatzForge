@@ -15,7 +15,7 @@ re_special = re.compile(r'([\\()])')
 class DeepDanbooru:
     def __init__(self):
         self.model = None
-        self.load_device = memory_management.get_torch_device()     #text_encoder_device()
+        self.load_device = memory_management.get_torch_device()
         self.offload_device = memory_management.text_encoder_offload_device()
         self.dtype = torch.float32
 
@@ -39,6 +39,7 @@ class DeepDanbooru:
         self.model.load_state_dict(torch.load(files[0], map_location="cpu"))
 
         self.model.eval()
+        # self.model = self.model.to(memory_format=torch.channels_last)
         self.model.to(self.offload_device, self.dtype)
 
         self.patcher = ModelPatcher(self.model, load_device=self.load_device, offload_device=self.offload_device)
@@ -57,17 +58,14 @@ class DeepDanbooru:
 
         return res
 
-    def tag_multi(self, pil_image, force_disable_ranks=False):
+    def tag_multi(self, pil_image):
         threshold = shared.opts.interrogate_deepbooru_score_threshold
         use_spaces = shared.opts.deepbooru_use_spaces
-        use_escape = shared.opts.deepbooru_escape
-        alpha_sort = shared.opts.deepbooru_sort_alpha
-        include_ranks = shared.opts.interrogate_return_ranks and not force_disable_ranks
 
         pic = images.resize_image(2, pil_image.convert("RGB"), 512, 512)
         a = np.expand_dims(np.array(pic, dtype=np.float32), 0) / 255
 
-        with torch.no_grad():
+        with torch.inference_mode():
             x = torch.from_numpy(a).to(self.load_device, self.dtype)
             y = self.model(x)[0].detach().cpu().numpy()
 
@@ -82,10 +80,7 @@ class DeepDanbooru:
 
             probability_dict[tag] = probability
 
-        if alpha_sort:
-            tags = sorted(probability_dict)
-        else:
-            tags = [tag for tag, _ in sorted(probability_dict.items(), key=lambda x: -x[1])]
+        tags = [tag for tag, _ in sorted(probability_dict.items(), key=lambda x: -x[1])]
 
         res = []
 
@@ -96,10 +91,7 @@ class DeepDanbooru:
             tag_outformat = tag
             if use_spaces:
                 tag_outformat = tag_outformat.replace('_', ' ')
-            if use_escape:
-                tag_outformat = re.sub(re_special, r'\\\1', tag_outformat)
-            if include_ranks:
-                tag_outformat = f"({tag_outformat}:{probability:.3f})"
+            tag_outformat = re.sub(re_special, r'\\\1', tag_outformat)
 
             res.append(tag_outformat)
 
