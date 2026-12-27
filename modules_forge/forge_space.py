@@ -258,7 +258,7 @@ def main_entry():
 
             tagged_extensions[tag].append(ex)
 
-    for tag, exs in tagged_extensions.items():
+    for tag, exs in sorted(tagged_extensions.items()):
         with gr.Accordion(tag, open=True):
             for ex in exs:
                 with gr.Row(equal_height=True):
