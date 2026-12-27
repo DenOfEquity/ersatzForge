@@ -1657,6 +1657,14 @@ body.resizing .resize-handle {
 }
 
 
+#tab_space {
+    max-height: 92vh;
+    overflow-y: auto;
+}
+#tab_space .gradio-accordion {
+    max-width: 99%;
+}
+
 .forge_space_label{
     padding: 10px;
     min-width: 60% !important;
