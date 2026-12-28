@@ -1,0 +1,8 @@
+{
+  "tag": "Image Processing: Upscale, and Restoration",
+  "title": "Steppe",
+  "repo_id": "TensorForger/Steppe",
+  "revision": "bdf5566a52fadfbe7e5c5ca9aec251f2872e695b",
+  "ignore_patterns": ["examples/*.*", ".ruff_cache/*.*"],
+  "block_uninstall": false
+}
