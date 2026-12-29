@@ -182,7 +182,7 @@ function submit() {
 function submit_txt2img_upscale() {
     var res = submit(...arguments);
 
-    res[2] = selected_gallery_index();
+    res[res.length - 2] = selected_gallery_index();
 
     return res;
 }

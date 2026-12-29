@@ -51,14 +51,16 @@ def txt2img_create_processing(id_task: str, prompt: str, negative_prompt: str, p
     return p
 
 
-def txt2img_upscale_function(id_task: str, gallery, gallery_index, generation_info, *args):
+def txt2img_upscale_function(*args):
+    gallery = args[-3]
     if gallery is None or len(gallery) == 0:
         return gradio.skip(), gradio.skip(), gradio.skip(), "No image to upscale"
 
+    gallery_index = args[-2]
     if gallery_index < 0 or gallery_index >= len(gallery):
         return gradio.skip(), gradio.skip(), gradio.skip(), f"Invalid image index: {gallery_index}"
 
-    geninfo = json.loads(generation_info)
+    geninfo = json.loads(args[-1])
 
     #   catch situation where user tries to hires-fix the grid: probably a mistake, results can be bad aspect ratio - just don't do it
     first_image_index = geninfo.get("index_of_first_image", 0)
@@ -67,7 +69,8 @@ def txt2img_upscale_function(id_task: str, gallery, gallery_index, generation_in
     if len(gallery) > 1 and (gallery_index < first_image_index or gallery_index >= count_images):
         return gradio.skip(), gradio.skip(), gradio.skip(), "Unable to upscale grid or control images."
 
-    p = txt2img_create_processing(id_task, *args, force_enable_hr=True)
+    args = args[:-3]
+    p = txt2img_create_processing(*args, force_enable_hr=True)
     p.batch_size = 1
     # txt2img_upscale attribute that signifies this is called by txt2img_upscale
     p.txt2img_upscale = True
@@ -142,8 +145,8 @@ def txt2img_upscale_function(id_task: str, gallery, gallery_index, generation_in
     return gradio.update(value=new_gallery, selected_index=gallery_index), json.dumps(geninfo), plaintext_to_html(processed.info), plaintext_to_html(processed.comments, classname="comments")
 
 
-def txt2img_function(id_task: str, *args):
-    p = txt2img_create_processing(id_task, *args)
+def txt2img_function(*args):
+    p = txt2img_create_processing(*args)
 
     with closing(p):
         processed = scripts.scripts_txt2img.run(p, *p.script_args)
@@ -163,9 +166,9 @@ def txt2img_function(id_task: str, *args):
     return gradio.update(value=processed.images + processed.extra_images, selected_index=0), generation_info_js, plaintext_to_html(processed.info), plaintext_to_html(processed.comments, classname="comments")
 
 
-def txt2img_upscale(id_task: str, gallery, gallery_index, generation_info, *args):
-    return main_thread.run_and_wait_result(txt2img_upscale_function, id_task, gallery, gallery_index, generation_info, *args)
+def txt2img_upscale(*args):
+    return main_thread.run_and_wait_result(txt2img_upscale_function, *args)
 
 
-def txt2img(id_task: str, *args):
-    return main_thread.run_and_wait_result(txt2img_function, id_task, *args)
+def txt2img(*args):
+    return main_thread.run_and_wait_result(txt2img_function, *args)

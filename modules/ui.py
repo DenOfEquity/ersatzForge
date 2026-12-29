@@ -435,7 +435,7 @@ def create_ui():
             toprow.prompt.submit(**txt2img_args)
             toprow.submit.click(**txt2img_args)
 
-            txt2img_upscale_inputs = txt2img_inputs[0:1] + [output_panel_t.gallery, dummy_component_number, output_panel_t.generation_info] + txt2img_inputs[1:]
+            txt2img_upscale_inputs = txt2img_inputs + [output_panel_t.gallery, dummy_component_number, output_panel_t.generation_info]
             toprow.button_upscale.click(
                 fn=wrap_gradio_gpu_call(modules.txt2img.txt2img_upscale, extra_outputs=[None, "", ""]),
                 js="submit_txt2img_upscale",
