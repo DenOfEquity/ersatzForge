@@ -14,6 +14,7 @@ inflection==0.5.1
 jsonmerge==1.8.0
 kornia==0.8.1
 lark==1.1.2
+lastpng
 numpy==1.26.2
 omegaconf==2.2.3
 open-clip-torch==2.20.0

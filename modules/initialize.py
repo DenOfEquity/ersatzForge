@@ -10,7 +10,7 @@ from modules.timer import startup_timer
 
 def imports():
     logging.getLogger("torch.distributed.nn").setLevel(logging.ERROR)  # sshh...
-    logging.getLogger("xformers").addFilter(lambda record: 'A matching Triton is not available' not in record.getMessage())
+    logging.getLogger("xformers").addFilter(lambda record: "A matching Triton is not available" not in record.getMessage())
 
     import torch  # noqa: F401
     torch.set_grad_enabled(False)
@@ -18,7 +18,7 @@ def imports():
     startup_timer.record("import torch")
     warnings.filterwarnings(action="ignore", category=UserWarning, module="torchvision")
 
-    os.environ.setdefault('GRADIO_ANALYTICS_ENABLED', 'False')
+    os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
     import gradio  # noqa: F401
     startup_timer.record("import gradio")
 
@@ -69,10 +69,14 @@ def initialize():
     startup_timer.record("setup ms-bopb2l")
 
     from modules import face_restoreformer_model
-    face_restoreformer_model.setup_model(os.path.join(models_path, 'RestoreFormer'))
+    face_restoreformer_model.setup_model(os.path.join(models_path, "RestoreFormer"))
     startup_timer.record("setup restoreformer")
 
     initialize_rest(reload_script_modules=False)
+
+    from PIL import Image
+    import LastPNGImagePlugin
+    LastPNGImagePlugin.register_as_default()
 
 
 def initialize_rest(*, reload_script_modules=False):
