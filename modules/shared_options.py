@@ -57,8 +57,8 @@ options_templates.update(options_section(("saving-images", "Saving images/grids"
 
     "use_original_name_batch": OptionInfo(True, "Use original name for output filename during batch process in Extras tab"),
 
-    "temp_dir":  OptionInfo("", "Directory for temporary images; leave empty for default"),
-    "clean_temp_dir_at_start": OptionInfo(False, "Cleanup non-default temporary directory when starting webui"),
+    "temp_dir":  OptionInfo("", "Directory for temporary images; leave empty for default. Automatically adds 'ersatz' subdirectory."),
+    "clean_temp_dir_at_start": OptionInfo(False, "Cleanup non-default temporary directory ('ersatz' subdirectory) when starting webui. This attempts to fully delete the temporary directory, then re-creates it."),
 }))
 
 options_templates.update(options_section(("saving-paths", "Paths for saving", "saving"), {

@@ -28,10 +28,11 @@ def save_pil_to_file(pil_image, cache_dir=None, format="png"):
         return filename_with_mtime
 
     if shared.opts.temp_dir:
-        dir = shared.opts.temp_dir
+        dir = os.path.join(shared.opts.temp_dir, "ersatz")
     else:
         dir = cache_dir
-        os.makedirs(dir, exist_ok=True)
+
+    os.makedirs(dir, exist_ok=True)
 
     use_metadata = False
     metadata = PngImagePlugin.PngInfo()
@@ -128,24 +129,24 @@ def on_tmpdir_changed():
     if shared.opts.temp_dir == "" or shared.demo is None:
         return
 
-    os.makedirs(shared.opts.temp_dir, exist_ok=True)
+    real_temp = os.path.join(shared.opts.temp_dir, "ersatz")
+    os.makedirs(real_temp, exist_ok=True)
 
-    register_tmp_file(shared.demo, os.path.join(shared.opts.temp_dir, "x"))
+    register_tmp_file(shared.demo, os.path.join(real_temp, "x"))
 
 
-def cleanup_tmpdr():
+def cleanup_temp_dir():
     temp_dir = shared.opts.temp_dir
-    if temp_dir == "" or not os.path.isdir(temp_dir):
+    if temp_dir == "":
         return
 
-    for root, _, files in os.walk(temp_dir, topdown=False):
-        for name in files:
-            _, extension = os.path.splitext(name)
-            if extension != ".png":
-                continue
+    real_temp = os.path.join(temp_dir, "ersatz")
+    if not os.path.isdir(real_temp):
+        return
 
-            filename = os.path.join(root, name)
-            os.remove(filename)
+    import shutil
+    shutil.rmtree(real_temp, ignore_errors=True)
+    os.makedirs(real_temp, exist_ok=True)
 
 
 def is_gradio_temp_path(path):
@@ -153,7 +154,7 @@ def is_gradio_temp_path(path):
     Check if the path is a temp dir used by gradio
     """
     path = Path(path)
-    if shared.opts.temp_dir and path.is_relative_to(shared.opts.temp_dir):
+    if shared.opts.temp_dir and path.is_relative_to(os.path.join(shared.opts.temp_dir, "ersatz")):
         return True
     if gradio_temp_dir := os.environ.get("GRADIO_TEMP_DIR"):
         if path.is_relative_to(gradio_temp_dir):

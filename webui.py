@@ -74,8 +74,10 @@ def webui_worker():
     from modules import shared, ui_tempdir, script_callbacks, ui, progress, ui_extra_networks
 
     while 1:
+        if shared.opts.temp_dir:
+            os.environ["GRADIO_TEMP_DIR"] = os.path.join(shared.opts.temp_dir, "ersatz")
         if shared.opts.clean_temp_dir_at_start:
-            ui_tempdir.cleanup_tmpdr()
+            ui_tempdir.cleanup_temp_dir()
             startup_timer.record("cleanup temp dir")
 
         script_callbacks.before_ui_callback()
@@ -85,12 +87,12 @@ def webui_worker():
         startup_timer.record("create ui")
 
         if not cmd_opts.no_gradio_queue:
-            shared.demo.queue(128)
+            shared.demo.queue(default_concurrency_limit=4)
 
         gradio_auth_creds = list(initialize_util.get_gradio_auth_creds()) or None
 
         auto_launch_browser = False
-        if os.getenv('SD_WEBUI_RESTARTING') != '1':
+        if os.getenv("SD_WEBUI_RESTARTING") != "1":
             if shared.opts.auto_launch_browser == "Remote" or cmd_opts.autolaunch:
                 auto_launch_browser = True
             elif shared.opts.auto_launch_browser == "Local":
@@ -125,7 +127,7 @@ def webui_worker():
         # an attacker to trick the user into opening a malicious HTML page, which makes a request to the
         # running web ui and do whatever the attacker wants, including installing an extension and
         # running its code. We disable this here. Suggested by RyotaK.
-        app.user_middleware = [x for x in app.user_middleware if x.cls.__name__ != 'CORSMiddleware']
+        app.user_middleware = [x for x in app.user_middleware if x.cls.__name__ != "CORSMiddleware"]
 
         initialize_util.setup_middleware(app)
 
@@ -154,7 +156,7 @@ def webui_worker():
                     else:
                         print(f"Unknown server command: {server_command}")
         except KeyboardInterrupt:
-            print('Caught KeyboardInterrupt, stopping...')
+            print("Caught KeyboardInterrupt, stopping...")
             server_command = "stop"
 
         if server_command == "stop":
@@ -164,9 +166,9 @@ def webui_worker():
             break
 
         # disable auto launch webui in browser for subsequent UI Reload
-        os.environ.setdefault('SD_WEBUI_RESTARTING', '1')
+        os.environ.setdefault("SD_WEBUI_RESTARTING", "1")
 
-        print('Restarting UI...')
+        print("Restarting UI...")
         shared.demo.close()
         time.sleep(0.5)
         startup_timer.reset()
