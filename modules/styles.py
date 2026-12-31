@@ -57,17 +57,14 @@ def extract_style_text_from_prompt(style_text, prompt):
     extract_style_text_from_prompt("masterpiece, {prompt}", "exquisite, 1girl, art by greg") outputs (False, "exquisite, 1girl, art by greg")
     """
 
-    stripped_prompt = prompt.strip()
-    stripped_style_text = style_text.strip()
-
-    if "{prompt}" in stripped_style_text:
-        left, _, right = stripped_style_text.partition("{prompt}")
-        if stripped_prompt.startswith(left) and stripped_prompt.endswith(right):
-            prompt = stripped_prompt[len(left):len(stripped_prompt)-len(right)]
+    if "{prompt}" in style_text:
+        left, _, right = style_text.partition("{prompt}")
+        if prompt.startswith(left) and prompt.endswith(right):
+            prompt = prompt[len(left):len(prompt)-len(right)]
             return True, prompt
     else:
-        if stripped_prompt.endswith(stripped_style_text):
-            prompt = stripped_prompt[:len(stripped_prompt)-len(stripped_style_text)]
+        if prompt.endswith(style_text):
+            prompt = prompt[:len(prompt)-len(style_text)]
 
             if prompt.endswith(', '):
                 prompt = prompt[:-2]
