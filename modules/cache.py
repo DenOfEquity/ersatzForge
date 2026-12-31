@@ -8,16 +8,9 @@ import tqdm
 
 from modules.paths import data_path, script_path
 
-cache_filename = os.environ.get('SD_WEBUI_CACHE_FILE', os.path.join(data_path, "cache.json"))
-cache_dir = os.environ.get('SD_WEBUI_CACHE_DIR', os.path.join(data_path, "cache"))
+cache_dir = os.environ.get("SD_WEBUI_CACHE_DIR", os.path.join(data_path, "cache"))
 caches = {}
 cache_lock = threading.Lock()
-
-
-def dump_cache():
-    """old function for dumping cache to disk; does nothing since diskcache."""
-
-    pass
 
 
 def make_cache(subsection: str) -> diskcache.Cache:
@@ -26,31 +19,6 @@ def make_cache(subsection: str) -> diskcache.Cache:
         size_limit=2**32,  # 4 GB, culling oldest first
         disk_min_file_size=2**18,  # keep up to 256KB in Sqlite
     )
-
-
-def convert_old_cached_data():
-    try:
-        with open(cache_filename, "r", encoding="utf8") as file:
-            data = json.load(file)
-    except FileNotFoundError:
-        return
-    except Exception:
-        os.replace(cache_filename, os.path.join(script_path, "tmp", "cache.json"))
-        print('[ERROR] issue occurred while trying to read cache.json; old cache has been moved to tmp/cache.json')
-        return
-
-    total_count = sum(len(keyvalues) for keyvalues in data.values())
-
-    with tqdm.tqdm(total=total_count, desc="converting cache") as progress:
-        for subsection, keyvalues in data.items():
-            cache_obj = caches.get(subsection)
-            if cache_obj is None:
-                cache_obj = make_cache(subsection)
-                caches[subsection] = cache_obj
-
-            for key, value in keyvalues.items():
-                cache_obj[key] = value
-                progress.update(1)
 
 
 def cache(subsection):
@@ -67,13 +35,8 @@ def cache(subsection):
     cache_obj = caches.get(subsection)
     if not cache_obj:
         with cache_lock:
-            if not os.path.exists(cache_dir) and os.path.isfile(cache_filename):
-                convert_old_cached_data()
-
-            cache_obj = caches.get(subsection)
-            if not cache_obj:
-                cache_obj = make_cache(subsection)
-                caches[subsection] = cache_obj
+            cache_obj = make_cache(subsection)
+            caches[subsection] = cache_obj
 
     return cache_obj
 
@@ -110,14 +73,12 @@ def cached_data_for_file(subsection, title, filename, func):
         if ondisk_mtime > cached_mtime:
             entry = None
 
-    if not entry or 'value' not in entry:
+    if not entry or "value" not in entry:
         value = func()
         if value is None:
             return None
 
-        entry = {'mtime': ondisk_mtime, 'value': value}
+        entry = {"mtime": ondisk_mtime, "value": value}
         existing_cache[title] = entry
 
-        dump_cache()
-
-    return entry['value']
+    return entry["value"]

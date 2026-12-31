@@ -6,7 +6,6 @@ import os
 import re
 import shutil
 import typing
-import modules.processing_scripts.comments as comments
 
 
 class PromptStyle(typing.NamedTuple):
@@ -17,7 +16,7 @@ class PromptStyle(typing.NamedTuple):
 
 
 def apply_styles_to_prompt(prompt, styles):
-    prompt = comments.strip_comments(prompt).strip()
+    prompt = prompt.strip()
 
     is_json_prompt = False
     if shared.opts.styles_to_json_caption:
@@ -36,8 +35,6 @@ def apply_styles_to_prompt(prompt, styles):
                     prompt = json_prompt["summary"]["caption"]
 
     for style in styles:
-        style = comments.strip_comments(style).strip()
-
         if "{prompt}" in style:
             prompt = style.replace("{prompt}", prompt)
         elif style != "":
@@ -61,7 +58,7 @@ def extract_style_text_from_prompt(style_text, prompt):
     """
 
     stripped_prompt = prompt.strip()
-    stripped_style_text = comments.strip_comments(style_text).strip()
+    stripped_style_text = style_text.strip()
 
     if "{prompt}" in stripped_style_text:
         left, _, right = stripped_style_text.partition("{prompt}")
@@ -232,9 +229,6 @@ class StyleDatabase:
         extracted = []
 
         applicable_styles = list(self.styles.values())
-
-        positive = comments.strip_comments(positive)
-        negative = comments.strip_comments(negative)
 
         while True:
             found_style = None

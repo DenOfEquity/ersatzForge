@@ -12,12 +12,13 @@ import random
 import cv2
 from skimage import exposure
 from typing import Any
+from blendmodes.blend import blendLayers, BlendType
 
 from modules import devices, errors, extra_networks, face_restoration, images, infotext_utils, masking, paths, profiling, prompt_parser, rng, scripts, sd_models, sd_samplers, sd_samplers_common, sd_vae_approx, shared
 from modules.shared import opts, state
 from modules.sysinfo import set_config
+import modules.processing_scripts.comments as comments
 
-from blendmodes.blend import blendLayers, BlendType
 from modules_forge.utils import apply_circular_forge
 from modules_forge import main_entry
 from backend.modules.k_prediction import rescale_zero_terminal_snr_sigmas
@@ -370,7 +371,7 @@ class StableDiffusionProcessing:
             use_old_scheduling,
             self.process_opts["CLIP_stop_at_last_layers"],
             str(shared.sd_model.sd_checkpoint_info),
-            str(opts.forge_additional_modules),
+            str(self.process_opts["forge_additional_modules"]),
             str(extra_network_data),
             self.process_opts["sdxl_crop_left"],
             self.process_opts["sdxl_crop_top"],
@@ -404,9 +405,10 @@ class StableDiffusionProcessing:
 
         cached_params = self.cached_params(required_prompts, steps, extra_network_data, is_negative, hires_steps, self.process_opts["use_old_scheduling"])
 
-        for cache in self.cond_cache:
-            if cached_params == cache[0]:
-                return cache[1]
+        if opts.persistent_cond_cache:
+            for cache in self.cond_cache:
+                if cached_params == cache[0]:
+                    return cache[1]
 
         new_cache = [cached_params, None]
         with devices.autocast():
@@ -956,8 +958,8 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
             gc.collect()
             torch.cuda.empty_cache()
 
-            p.prompts = p.all_prompts[n * p.batch_size:(n + 1) * p.batch_size]
-            p.negative_prompts = p.all_negative_prompts[n * p.batch_size:(n + 1) * p.batch_size]
+            p.prompts = [comments.strip_comments(prompt) for prompt in p.all_prompts[n * p.batch_size:(n + 1) * p.batch_size]]
+            p.negative_prompts = [comments.strip_comments(prompt) for prompt in p.all_negative_prompts[n * p.batch_size:(n + 1) * p.batch_size]]
             p.seeds = p.all_seeds[n * p.batch_size:(n + 1) * p.batch_size]
             p.subseeds = p.all_subseeds[n * p.batch_size:(n + 1) * p.batch_size]
 
@@ -995,10 +997,11 @@ def process_images_inner(p: StableDiffusionProcessing) -> Processed:
                 sigmas_backup = p.sd_model.forge_objects.unet.model.predictor.sigmas
                 p.sd_model.forge_objects.unet.model.predictor.set_sigmas(rescale_zero_terminal_snr_sigmas(p.sd_model.forge_objects.unet.model.predictor.sigmas))
 
-            samples_ddim = p.sample(conditioning=p.c, unconditional_conditioning=p.uc, seeds=p.seeds, subseeds=p.subseeds, subseed_strength=p.subseed_strength, prompts=p.prompts)
-
-            if sigmas_backup is not None:
-                p.sd_model.forge_objects.unet.model.predictor.set_sigmas(sigmas_backup)
+            try:
+                samples_ddim = p.sample(conditioning=p.c, unconditional_conditioning=p.uc, seeds=p.seeds, subseeds=p.subseeds, subseed_strength=p.subseed_strength, prompts=p.prompts)
+            finally:
+                if sigmas_backup is not None:
+                    p.sd_model.forge_objects.unet.model.predictor.set_sigmas(sigmas_backup)
 
             if samples_ddim is None:
                 break
@@ -1657,8 +1660,8 @@ class StableDiffusionProcessingTxt2Img(StableDiffusionProcessing):
         res = super().parse_extra_network_prompts()
 
         if self.enable_hr:
-            self.hr_prompts = self.all_hr_prompts[self.iteration * self.batch_size:(self.iteration + 1) * self.batch_size]
-            self.hr_negative_prompts = self.all_hr_negative_prompts[self.iteration * self.batch_size:(self.iteration + 1) * self.batch_size]
+            self.hr_prompts = [comments.strip_comments(prompt) for prompt in self.all_hr_prompts[self.iteration * self.batch_size:(self.iteration + 1) * self.batch_size]]
+            self.hr_negative_prompts = [comments.strip_comments(prompt) for prompt in self.all_hr_negative_prompts[self.iteration * self.batch_size:(self.iteration + 1) * self.batch_size]]
 
             self.hr_prompts, self.hr_extra_network_data = extra_networks.parse_prompts(self.hr_prompts)
 

@@ -2,10 +2,7 @@ import hashlib
 import os.path
 
 from modules import shared
-import modules.cache
-
-dump_cache = modules.cache.dump_cache
-cache = modules.cache.cache
+from modules.cache import cache
 
 
 def calculate_sha256_real(filename):
@@ -67,8 +64,6 @@ def sha256(filename, title, use_addnet_hash=False):
         "mtime": os.path.getmtime(filename),
         "sha256": sha256_value,
     }
-
-    dump_cache()
 
     return sha256_value
 
