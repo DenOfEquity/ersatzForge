@@ -248,7 +248,7 @@ class StableDiffusion(ForgeDiffusionEngine):
     @torch.inference_mode()
     def get_learned_conditioning(self, prompt: list[str], end_steps=[-1]):
         memory_management.load_model_gpu(self.forge_objects.clip.patcher)
-        te_device = memory_management.text_encoder_device()
+        te_device = memory_management.get_torch_device()
         off_device = memory_management.text_encoder_offload_device()
 
         if end_steps == [-1]: # called from extension, e.g. ForgeCouple
