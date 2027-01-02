@@ -372,7 +372,7 @@ options_templates.update(options_section(("sampler-params", "Sampler parameters"
 
     "TAG_explanation": OptionHTML("""
 <h3>Tangential Amplifying Guidance: https://arxiv.org/abs/2510.04533, https://github.com/hyeon-cho/Tangential-Amplifying-Guidance</h3>
-Implemented for <b>DEIS</b>, <b>Euler (a) (na)</b>, <b>Extended Reverse-Time SDE</b>, <b>Heun</b>, <b>LCM</b>, <b>SSPRK3</b>.</br>
+Implemented for <b>DEIS</b>, <b>DPM++ variants</b>, <b>Euler (a) (na)</b>, <b>Extended Reverse-Time SDE</b>, <b>Heun</b>, <b>LCM</b>, <b>SSPRK3</b>.</br>
 Processing cost is insignificant.
 <ul>
 <li><i>tangential guidance</i> recommended: 1.2 (Euler), 1.05 (Euler a) (1.0 = disabled)</li>

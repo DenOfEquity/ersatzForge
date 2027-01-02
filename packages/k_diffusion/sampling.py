@@ -644,6 +644,8 @@ def sample_dpm_adaptive(model, x, sigma_min, sigma_max, extra_args=None, callbac
 
 @torch.no_grad()
 def sample_dpmpp_2s_ancestral(model, x, sigmas, extra_args=None, callback=None, disable=None, eta=1., s_noise=1., noise_sampler=None):
+    TAG = TangentialAmplifyingGuidance(len(sigmas) - 1)
+
     """Ancestral sampling with DPM-Solver++(2S) second-order steps."""
     extra_args = {} if extra_args is None else extra_args
     noise_sampler = default_noise_sampler(x) if noise_sampler is None else noise_sampler
@@ -654,6 +656,8 @@ def sample_dpmpp_2s_ancestral(model, x, sigmas, extra_args=None, callback=None, 
     use_flow_method = hasattr(model.inner_model.predictor, "shift") or hasattr(model.inner_model.predictor, "mu")
 
     for i in trange(len(sigmas) - 1, disable=disable):
+        TAG.pre(x, i)
+
         denoised = model(x, sigmas[i] * s_in, **extra_args)
 
         if use_flow_method:
@@ -682,11 +686,16 @@ def sample_dpmpp_2s_ancestral(model, x, sigmas, extra_args=None, callback=None, 
 
         if sigmas[i + 1] > 0:
             x = alpha * x + noise_sampler(sigmas[i], sigmas[i + 1]) * s_noise * sigma_up
+        x = TAG.post(x)
+
+    del TAG
     return x
 
 
 @torch.no_grad()
 def sample_dpmpp_sde(model, x, sigmas, extra_args=None, callback=None, disable=None, eta=1., s_noise=1., noise_sampler=None, r=0.5):
+    TAG = TangentialAmplifyingGuidance(len(sigmas) - 1)
+
     """DPM-Solver++ (stochastic)."""
     sigma_min, sigma_max = sigmas[sigmas > 0].min(), sigmas.max()
     noise_sampler = BrownianTreeNoiseSampler(x, sigma_min, sigma_max) if noise_sampler is None else noise_sampler
@@ -698,6 +707,8 @@ def sample_dpmpp_sde(model, x, sigmas, extra_args=None, callback=None, disable=N
     use_flow_method = hasattr(model.inner_model.predictor, "shift") or hasattr(model.inner_model.predictor, "mu")
 
     for i in trange(len(sigmas) - 1, disable=disable):
+        TAG.pre(x, i)
+
         denoised = model(x, sigmas[i] * s_in, **extra_args)
         if callback is not None:
             callback({'x': x, 'i': i, 'sigma': sigmas[i], 'sigma_hat': sigmas[i], 'denoised': denoised})
@@ -737,38 +748,15 @@ def sample_dpmpp_sde(model, x, sigmas, extra_args=None, callback=None, disable=N
             x = (sigma_fn(t_next_) / sigma_fn(t)) * x - (t - t_next_).expm1() * denoised_d
 
             x = alpha * x + noise_sampler(sigma_fn(t), sigma_fn(t_next)) * s_noise * su
-    return x
+        x = TAG.post(x)
 
-
-@torch.no_grad()
-def sample_dpmpp_2m_o(model, x, sigmas, extra_args=None, callback=None, disable=None):
-    """DPM-Solver++(2M)."""
-    extra_args = {} if extra_args is None else extra_args
-    s_in = x.new_ones([x.shape[0]])
-    old_denoised = None
-
-    sigma_t = sigmas.log().neg()
-
-
-    for i in trange(len(sigmas) - 1, disable=disable):
-        denoised = model(x, sigmas[i] * s_in, **extra_args)
-        if callback is not None:
-            callback({'x': x, 'i': i, 'sigma': sigmas[i], 'sigma_hat': sigmas[i], 'denoised': denoised})
-        t, t_next = sigma_t[i], sigma_t[i + 1]
-        h = t_next - t
-        if old_denoised is None or sigmas[i + 1] == 0:
-            x = (sigmas[i+1] / sigmas[i]) * x - (-h).expm1() * denoised
-        else:
-            h_last = t - sigma_t[i - 1]
-            r = h_last / h
-            denoised_d = (1 + 1 / (2 * r)) * denoised - (1 / (2 * r)) * old_denoised
-            x = (sigmas[i+1] / sigmas[i]) * x - (-h).expm1() * denoised_d
-        old_denoised = denoised.clone()
+    del TAG
     return x
 
 
 @torch.no_grad()
 def sample_dpmpp_2m(model, x, sigmas, extra_args=None, callback=None, disable=None):
+    TAG = TangentialAmplifyingGuidance(len(sigmas) - 1)
     """DPM-Solver++(2M)."""
     extra_args = {} if extra_args is None else extra_args
     s_in = x.new_ones([x.shape[0]])
@@ -777,6 +765,8 @@ def sample_dpmpp_2m(model, x, sigmas, extra_args=None, callback=None, disable=No
     old_denoised = None
 
     for i in trange(len(sigmas) - 1, disable=disable):
+        TAG.pre(x, i)
+
         denoised = model(x, sigmas[i] * s_in, **extra_args)
         if callback is not None:
             callback({'x': x, 'i': i, 'sigma': sigmas[i], 'sigma_hat': sigmas[i], 'denoised': denoised})
@@ -790,14 +780,16 @@ def sample_dpmpp_2m(model, x, sigmas, extra_args=None, callback=None, disable=No
             denoised_d = (1 + 1 / (2 * r)) * denoised - (1 / (2 * r)) * old_denoised
             x = (sigma_fn(t_next) / sigma_fn(t)) * x - (-h).expm1() * denoised_d
         old_denoised = denoised
+        x = TAG.post(x)
+
+    del TAG
     return x
-
-
 
 
 @torch.no_grad()
 def sample_dpmpp_2m_sde(model, x, sigmas, extra_args=None, callback=None, disable=None, eta=1., s_noise=1., noise_sampler=None):
     """DPM-Solver++(2M) SDE."""
+    TAG = TangentialAmplifyingGuidance(len(sigmas) - 1)
 
     solver_type = shared.opts.dpmpp_2m_sde_mode
 
@@ -810,6 +802,8 @@ def sample_dpmpp_2m_sde(model, x, sigmas, extra_args=None, callback=None, disabl
     h_last = None
 
     for i in trange(len(sigmas) - 1, disable=disable):
+        TAG.pre(x, i)
+
         denoised = model(x, sigmas[i] * s_in, **extra_args)
         if callback is not None:
             callback({'x': x, 'i': i, 'sigma': sigmas[i], 'sigma_hat': sigmas[i], 'denoised': denoised})
@@ -837,12 +831,16 @@ def sample_dpmpp_2m_sde(model, x, sigmas, extra_args=None, callback=None, disabl
             h_last = h
 
         old_denoised = denoised.clone()
+        x = TAG.post(x)
+
+    del TAG
     return x
 
 
 @torch.no_grad()
 def sample_dpmpp_3m_sde(model, x, sigmas, extra_args=None, callback=None, disable=None, eta=1., s_noise=1., noise_sampler=None):
     """DPM-Solver++(3M) SDE."""
+    TAG = TangentialAmplifyingGuidance(len(sigmas) - 1)
 
     sigma_min, sigma_max = sigmas[sigmas > 0].min(), sigmas.max()
     noise_sampler = BrownianTreeNoiseSampler(x, sigma_min, sigma_max) if noise_sampler is None else noise_sampler
@@ -853,6 +851,8 @@ def sample_dpmpp_3m_sde(model, x, sigmas, extra_args=None, callback=None, disabl
     h_1, h_2 = None, None
 
     for i in trange(len(sigmas) - 1, disable=disable):
+        TAG.pre(x, i)
+
         denoised = model(x, sigmas[i] * s_in, **extra_args)
         if callback is not None:
             callback({'x': x, 'i': i, 'sigma': sigmas[i], 'sigma_hat': sigmas[i], 'denoised': denoised})
@@ -889,6 +889,10 @@ def sample_dpmpp_3m_sde(model, x, sigmas, extra_args=None, callback=None, disabl
 
         denoised_2 = denoised_1.clone() if denoised_1 is not None else None
         denoised_1 = denoised.clone()
+
+        x = TAG.post(x)
+
+    del TAG
     return x
 
 @torch.no_grad()

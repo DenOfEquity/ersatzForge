@@ -652,7 +652,7 @@ def create_infotext(p, all_prompts, all_seeds, all_subseeds, iteration=0, positi
     else:
         uses_ensd = None
 
-    timesteps_samplers = ["DDIM", "DDIM CFG++", "PLMS", "UniPC"]
+    timesteps_samplers = ("DDIM", "DDIM CFG++", "PLMS", "UniPC")
 
     generation_params = {
         "Steps": p.steps,
@@ -681,7 +681,7 @@ def create_infotext(p, all_prompts, all_seeds, all_subseeds, iteration=0, positi
     elif p.sampler_name == "Fixed-ODE":
         generation_params["Fixed-ODE solver"] = p.process_opts["fixed_ode_solver"]
 
-    if p.sampler_name in ["DEIS", "Euler", "Euler a", "Euler a na", "Extended Reverse-Time SDE", "Heun", "LCM", "SSPRK3"] and p.process_opts["TAG_t_guidance"] != 1.0:
+    if p.sampler_name in ("DEIS", "DPM++ 2M", "DPM++ SDE", "DPM++ 2M SDE", "DPM++ 3M SDE", "DPM++ 2S a", "Euler", "Euler a", "Euler a na", "Extended Reverse-Time SDE", "Heun", "LCM", "SSPRK3") and p.process_opts["TAG_t_guidance"] != 1.0:
         generation_params["TAG_t"] = p.process_opts["TAG_t_guidance"]
         generation_params["TAG_r"] = p.process_opts["TAG_r_guidance"]
         generation_params["TAG_start"] = p.process_opts["TAG_start"]
@@ -722,7 +722,7 @@ def create_infotext(p, all_prompts, all_seeds, all_subseeds, iteration=0, positi
         "SDXL Shift": p.process_opts["sdxl_flow_shift"] if dynamic_args.get("SDXL_flow", False) else None,
         "RNG": noise_source_type if noise_source_type != "GPU" else None,
     })
-    if noise_source_type in ["Perlin", "Perlin (GPU)"]:
+    if noise_source_type in ("Perlin", "Perlin (GPU)"):
         generation_params.update({
             "Perlin detail": p.process_opts["perlin_detail"],
             "Perlin octaves": p.process_opts["perlin_octaves"],
